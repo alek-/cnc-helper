@@ -1,0 +1,1428 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Part setup helper</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='13' fill='%23303841'/%3E%3Crect x='17' y='3' width='30' height='5' rx='1.5' fill='%234e5a65'/%3E%3Crect x='21' y='6' width='22' height='21' rx='3' fill='%236699cc'/%3E%3Crect x='21' y='13' width='22' height='3' fill='%23d8dee9'/%3E%3Cpath d='M24 27h16l-2 6h-12z' fill='%23a6acb9'/%3E%3Crect x='29.5' y='33' width='5' height='5' fill='%23d8dee9'/%3E%3Crect x='29.5' y='38' width='5' height='12' rx='1' fill='%23f9ae58'/%3E%3Cpath d='M29.5 41l5 -2.5M29.5 45l5 -2.5M29.5 49l5 -2.5' stroke='%23303841' stroke-width='1.3'/%3E%3Cpath d='M9 48h18v2h10v-2h18v11h-46z' fill='%2399c794'/%3E%3Cpath d='M41 44l4 -2l-1 3z' fill='%23f97b58'/%3E%3Cpath d='M20 43l-4 -2l1 3z' fill='%23f97b58'/%3E%3Cpath d='M44 39l3 -1l-1 2.5z' fill='%23f97b58'/%3E%3C/svg%3E">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#303841">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<style>
+/* VOICE: a calm shop tool, clinical and exact; numbers first.
+   IDEA: a machinist's setup sheet, where touches go in and offsets come out.
+   PICTURE: the live plan view of the touches and the fitted part, large, beside the inputs.
+   COLOUR and TYPE: Sublime Text Mariana: #303841 ground, blue/orange/coral/green as in code; system grotesk, tabular figures.
+   LAYOUT: tabs per job; inputs left, plan view and result right; stacks on a phone. */
+:root{color-scheme:dark;--bg:#303841;--ink:#d8dee9;--card:#262c33;--line:#4e5a65;--mut:#a6acb9;--acc:#f97b58;--grn:#99c794;--blu:#6699cc;--pur:#c695c6;--yel:#fac863;--org:#f9ae58;--bad:#ec5f66;--cyn:#5fb4b4;--on:#1d2329}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Segoe UI",system-ui,-apple-system,Roboto,Arial,sans-serif;overflow-x:clip;font-variant-numeric:tabular-nums}
+.band{padding:clamp(16px,3vw,32px) max(4vw,14px)}
+header.band{padding-bottom:0}
+h1{font-size:clamp(26px,4vw,36px);line-height:1.05;margin:0 0 4px;letter-spacing:-.01em}
+.sub{margin:0 0 14px;color:var(--mut);font-size:15px}
+nav{display:flex;gap:4px;flex-wrap:wrap;border-bottom:2px solid var(--blu)}
+nav a{padding:10px 14px;color:var(--ink);text-decoration:none;font-weight:600;border-radius:8px 8px 0 0;min-height:44px;display:flex;align-items:center}
+nav a[aria-current]{background:var(--blu);color:var(--on)}
+.settings{display:flex;flex-wrap:wrap;gap:10px 22px;align-items:end;padding-top:14px;padding-bottom:14px;border-bottom:1px solid var(--line)}
+.settings label,.f{display:flex;flex-direction:column;font-size:13px;color:var(--mut);gap:3px}
+input,select,textarea,button{font:inherit;font-size:16px;color:var(--ink)}
+input,select,textarea{background:var(--card);border:1px solid var(--line);border-radius:6px;padding:8px 10px;min-height:44px}
+input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-visible,nav a:focus-visible{outline:3px solid var(--acc);outline-offset:1px}
+.settings input{width:7.5em}
+input.bad{border-color:var(--bad);background:#4a3438}
+.seg{display:inline-flex;border:1px solid var(--blu);border-radius:8px;overflow:hidden}
+.seg label{display:block;cursor:pointer}
+.seg input{position:absolute;opacity:0;pointer-events:none}
+.seg span{display:block;padding:9px 12px;min-height:42px;font-size:15px;color:var(--ink)}
+.seg input:checked+span{background:var(--blu);color:var(--on)}
+.seg input:focus-visible+span{outline:3px solid var(--acc);outline-offset:-3px}
+button{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px 14px;min-height:44px;cursor:pointer}
+button.pri{background:var(--grn);border-color:var(--grn);color:var(--on);font-weight:600}
+button:hover{border-color:var(--blu)}
+.view{display:none}.view.on{display:block}
+.grid{display:grid;grid-template-columns:minmax(0,380px) minmax(0,1fr);gap:clamp(16px,3vw,36px)}
+@media(max-width:820px){.grid{grid-template-columns:minmax(0,1fr)}}
+.lead{margin:0 0 12px;max-width:62ch}
+.row{display:grid;grid-template-columns:1.6em minmax(0,1fr) minmax(0,1fr) 44px;gap:6px;align-items:center;margin-bottom:6px}
+.row label{display:flex;align-items:center;gap:4px;font-size:13px;color:var(--mut)}
+.row input{width:100%}
+.ix{color:var(--mut);font-size:13px;text-align:right}
+.del{padding:0;border-color:var(--line);font-size:20px;line-height:1}
+.acts{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 14px}
+.ex{font-size:13px;color:var(--mut);margin:0 0 8px}
+details{margin:6px 0 12px}summary{cursor:pointer;color:var(--mut);font-size:15px;min-height:32px}
+details textarea{width:100%;min-height:110px}
+.edges{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
+.edge{border-top:2px solid var(--line);padding-top:6px}
+.edge.wide{grid-column:1/-1}
+.edge h3{margin:0 0 6px;font-size:15px}.edge h3 small{color:var(--mut);font-weight:400}
+.edge .row{grid-template-columns:minmax(0,1fr) minmax(0,1fr) 44px}.edge .ix{display:none}.edge button[data-add]{margin-bottom:4px}
+.fig{position:relative;min-height:360px;background:var(--card);border:1px solid var(--line);border-radius:10px}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.big{display:flex;flex-wrap:wrap;gap:6px 28px;margin:14px 0 6px;align-items:baseline}
+.big div{font-size:clamp(28px,4.4vw,44px);font-weight:700;line-height:1.05;white-space:nowrap;color:var(--org)}
+.big small{font-size:14px;font-weight:600;color:var(--acc);margin-right:6px}
+.big .cap{flex-basis:100%;font-size:13px;color:var(--mut);font-weight:400}
+table.kv{border-collapse:collapse;width:100%;margin:6px 0 12px;font-size:15px}
+.kv td{padding:6px 0;border-bottom:1px solid var(--line);vertical-align:top}
+.kv td:last-child{text-align:right;white-space:nowrap;padding-left:10px}
+.warn{border-left:4px solid var(--org);padding:6px 10px;margin:8px 0;background:#3d4148;font-size:15px}
+.err{color:var(--bad);font-weight:600;margin:12px 0}
+.cmd{border:1px solid var(--line);border-radius:8px;padding:8px 10px;margin:8px 0;background:var(--card)}
+.cmd div{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.cmd code{color:var(--ink);font:600 17px/1.3 Consolas,"Cascadia Mono",Menlo,monospace;overflow-wrap:anywhere}
+.cmd p{margin:4px 0 0;font-size:14px;color:var(--mut)}
+.cmd button{min-height:36px;padding:4px 12px;font-size:14px}
+h2{font-size:20px;margin:18px 0 6px}
+.rot-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:10px 0}
+.rot-grid input,.rot-grid select{width:100%}
+#gsrc,#gout{width:100%;min-height:220px;font:14px/1.4 Consolas,"Cascadia Mono",Menlo,monospace}
+.note{font-size:14px;color:var(--mut);max-width:70ch}
+pre,.scroll{overflow-x:auto}
+textarea.handcopy{width:100%;min-height:160px;font:13px/1.4 Consolas,"Cascadia Mono",Menlo,monospace}
+.opcard{border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:10px 0;background:var(--card)}
+.ophead{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto auto;gap:6px;align-items:center}.ophead b{color:var(--org);font-size:18px;min-width:1.2em}
+.ophead input{width:100%}
+.logitem{border-left:3px solid var(--blu);padding:2px 0 2px 12px;margin:10px 0}.logitem p{margin:2px 0;white-space:normal}
+.loghead{display:flex;justify-content:space-between;align-items:center;gap:8px}.loghead time{color:var(--mut);font-size:13px}
+.data tr.sel td{background:#3a4552}
+button:disabled{opacity:.45;cursor:default}
+.form2{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:10px 0}
+.form2 input,.form2 select,.form2 textarea,.calc select{width:100%}
+.form2 .wide{grid-column:1/-1}
+.calc{display:grid;gap:10px}
+form.panel{border:1px solid var(--line);border-radius:10px;padding:14px;margin:12px 0;background:var(--card)}
+form.panel h3{margin:0 0 6px;font-size:17px;color:var(--blu)}
+table.data{border-collapse:collapse;width:100%;font-size:15px}
+.data th{text-align:left;font-weight:600;color:var(--mut);font-size:13px;padding:6px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
+.data td{padding:7px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+.data .n{text-align:right;white-space:nowrap}
+.data td.notes{max-width:28ch}.data small{color:var(--mut)}
+.data .hot{color:var(--org);font-weight:700}
+button.sm{min-height:34px;padding:3px 10px;font-size:14px}
+.pill{display:inline-block;padding:1px 8px;border-radius:99px;font-size:13px;white-space:nowrap;color:var(--on);background:var(--mut)}
+.p-good{background:var(--grn)}.p-ok{background:var(--blu)}.p-chatter,.p-burn{background:var(--org)}.p-broke{background:var(--bad)}
+.filters{display:flex;flex-wrap:wrap;gap:10px;align-items:end;margin:10px 0}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mut)}.stack td:empty{display:none}.data .n{text-align:start}}
+
+.hg{color:var(--pur)}.ha{color:var(--blu)}.hn{color:var(--org)}
+#gout{color:var(--grn)}
+h2{color:var(--grn)}
+</style>
+</head>
+<body>
+<header class="band">
+  <h1>Part setup helper</h1>
+  <p class="sub">CNC 6040 · Mach3 · part setup, feeds & speeds and your cutting notebook</p>
+  <nav id="tabs">
+    <a href="#setup">Current setup</a><a href="#circle">Circle</a><a href="#rectangle">Rectangle</a><a href="#outline">Rock outline</a><a href="#rotate">Rotate G-code</a><a href="#feeds">Feeds &amp; speeds</a><a href="#notebook">Notebook</a><a href="#tools">Tools &amp; materials</a>
+  </nav>
+</header>
+
+<section class="band settings" aria-label="Touch settings">
+  <label>Touch tool Ø, mm<input id="tool" inputmode="decimal"></label>
+  <label>Paper / shim, mm<input id="shim" inputmode="decimal"></label>
+  <div class="f">Touches read in
+    <div class="seg"><label><input type="radio" name="coord" value="machine"><span>Machine coords</span></label><label><input type="radio" name="coord" value="work"><span>Work coords</span></label></div>
+  </div>
+  <label>Set zero in<select id="fix"><option value="1">G54</option><option value="2">G55</option><option value="3">G56</option><option value="4">G57</option><option value="5">G58</option><option value="6">G59</option></select></label>
+</section>
+
+<main class="band">
+  <section class="view" id="v-setup">
+    <div class="filters">
+      <label class="f">Setup<select id="ssel"></select></label>
+      <button class="pri" id="snew">+ New setup</button><button id="sdup">Duplicate</button><button id="sexp">Export setup (.json)</button>
+      <label class="f">Import setup file(s)<input type="file" id="simp" accept=".json,application/json"></label>
+      <button id="sdel">Delete</button>
+    </div>
+    <div id="smsg"></div>
+    <div id="sempty" hidden>
+      <p class="lead">A setup records one job: the stock, where its zero is in machine coordinates, the operations with their tools and feeds, and your notes as you go. After a crash or blackout you home the machine and restore the zero with one MDI line.</p>
+      <button class="pri" id="snew2">Start a setup</button>
+    </div>
+    <div id="sbody">
+      <div class="grid">
+        <div>
+          <h2 style="margin-top:0">Part and stock</h2>
+          <div class="form2">
+            <label class="f wide">Name<input data-s="name"></label>
+            <label class="f">Status<select data-s="status"></select></label>
+            <label class="f">Material<select data-s="mat"></select></label>
+            <label class="f">Stock shape<select data-s="stock.shape"></select></label>
+            <label class="f">Diameter, mm<input class="num" inputmode="decimal" data-s="stock.d"></label>
+            <label class="f">X (length), mm<input class="num" inputmode="decimal" data-s="stock.x"></label>
+            <label class="f">Y (width), mm<input class="num" inputmode="decimal" data-s="stock.y"></label>
+            <label class="f">Z (height), mm<input class="num" inputmode="decimal" data-s="stock.z"></label>
+            <label class="f wide">Workholding<input data-s="stock.hold" placeholder="vise, CA glue + tape on MDF, …"></label>
+          </div>
+          <h2>Work zero, machine coordinates</h2>
+          <p class="note">After zeroing, copy the values from Mach3's Offsets page (Alt-5), or take X/Y from a center fit.</p>
+          <div id="sfits" class="acts"></div>
+          <div class="form2">
+            <label class="f">Offset<select data-s="wcs.fix"></select></label>
+            <label class="f">X<input class="num" inputmode="decimal" data-s="wcs.x"></label>
+            <label class="f">Y<input class="num" inputmode="decimal" data-s="wcs.y"></label>
+            <label class="f">Z<input class="num" inputmode="decimal" data-s="wcs.z"></label>
+            <label class="f">Rotation, °<input class="num" inputmode="decimal" data-s="wcs.angle"></label>
+            <label class="f wide">Z measured with tool<select data-s="wcs.ztool"></select></label>
+            <label class="f wide">Same tool on the fixed tool setter, machine Z (optional)<input class="num" inputmode="decimal" data-s="wcs.setter"></label>
+            <label class="f wide">How the zero was found<textarea data-s="wcs.how" rows="3"></textarea></label>
+          </div>
+          <h2>Recovery after a crash or blackout</h2>
+          <div id="srec"></div>
+        </div>
+        <div>
+          <h2 style="margin-top:0">Operations</h2>
+          <div id="sops"></div>
+          <div class="acts"><button id="sopadd">+ Operation</button><button id="sopcalc">+ From calculator</button></div>
+          <h2>Log</h2>
+          <textarea id="slogtxt" rows="2" style="width:100%" placeholder="What happened, what you changed, how it looked"></textarea>
+          <div class="acts"><button class="pri" id="slogadd">Add entry</button></div>
+          <div id="slog"></div>
+          <h2>Notes</h2>
+          <textarea data-s="notes" rows="4" style="width:100%"></textarea>
+        </div>
+      </div>
+    </div>
+    <h2>All setups</h2>
+    <div class="filters"><label class="f">Search<input id="sq" placeholder="name, notes, log…"></label><button id="sexpall">Export all setups (.json)</button></div>
+    <div class="scroll"><table class="data stack" id="shist"></table></div>
+  </section>
+
+  <section class="view" id="v-circle">
+    <div class="grid">
+      <div>
+        <p class="lead">Touch the round edge at 3 or more points spread around it, and type the X/Y readings. Four or more lets the page check your touches.</p>
+        <div class="seg" role="group" aria-label="Feature"><label><input type="radio" name="cside" value="out"><span>Outside (stock, boss)</span></label><label><input type="radio" name="cside" value="in"><span>Inside (hole, bore)</span></label></div>
+        <p class="ex" data-ex="circle">Example touches. Replace them with yours.</p>
+        <div data-list="circle" style="margin-top:10px"></div>
+        <div class="acts"><button data-add="circle">+ Touch</button><button data-clear="circle">Clear</button></div>
+        <details><summary>Paste a list of points</summary><textarea data-pastebox="circle" placeholder="One point per line, e.g.&#10;287,312 180,364&#10;231.911 222.865"></textarea><button data-paste="circle">Add points</button> <span data-pastemsg="circle" class="note"></span></details>
+      </div>
+      <div><div class="fig"><svg id="p-circle" role="img" aria-label="Plan view of touches and fitted circle"></svg></div><div id="r-circle"></div></div>
+    </div>
+  </section>
+
+  <section class="view" id="v-rectangle">
+    <div class="grid">
+      <div>
+        <p class="lead">Touch each edge at least once, and one edge twice, as far apart as you can. That's 5 touches minimum; more touches give a better check. Where along an edge you touch doesn't matter.</p>
+        <div class="seg" role="group" aria-label="Feature"><label><input type="radio" name="rside" value="out"><span>Outside (block)</span></label><label><input type="radio" name="rside" value="in"><span>Inside (pocket)</span></label></div>
+        <p class="ex" data-ex="rect" style="margin-top:8px">Example touches. Replace them with yours.</p>
+        <div class="edges" style="margin-top:10px">
+          <div class="edge wide"><h3>Back edge <small>far from you, high Y</small></h3><div data-list="back"></div><button data-add="back">+ Touch</button></div>
+          <div class="edge"><h3>Left edge <small>low X</small></h3><div data-list="left"></div><button data-add="left">+ Touch</button></div>
+          <div class="edge"><h3>Right edge <small>high X</small></h3><div data-list="right"></div><button data-add="right">+ Touch</button></div>
+          <div class="edge wide"><h3>Front edge <small>near you, low Y</small></h3><div data-list="front"></div><button data-add="front">+ Touch</button></div>
+        </div>
+        <div class="acts" style="margin-top:14px"><label class="f">Put the zero at<select id="rorig"><option value="center">Center</option><option value="fl">Front-left corner</option><option value="fr">Front-right corner</option><option value="bl">Back-left corner</option><option value="br">Back-right corner</option></select></label><button data-clear="rect" style="align-self:end">Clear all</button></div>
+      </div>
+      <div><div class="fig"><svg id="p-rect" role="img" aria-label="Plan view of touches and fitted rectangle"></svg></div><div id="r-rect"></div></div>
+    </div>
+  </section>
+
+  <section class="view" id="v-outline">
+    <div class="grid">
+      <div>
+        <p class="lead">For rocks and other irregular pieces, touch 6–12 points evenly around the outline, in any order. The page finds the center and the long axis.</p>
+        <p class="ex" data-ex="outline">Example touches. Replace them with yours.</p>
+        <div data-list="outline" style="margin-top:10px"></div>
+        <div class="acts"><button data-add="outline">+ Touch</button><button data-clear="outline">Clear</button></div>
+        <details><summary>Paste a list of points</summary><textarea data-pastebox="outline" placeholder="One point per line"></textarea><button data-paste="outline">Add points</button> <span data-pastemsg="outline" class="note"></span></details>
+        <div class="acts"><label class="f">Center<select id="ocen"><option value="centroid">Area centroid</option><option value="rect">Smallest bounding rectangle</option></select></label><label class="f">Angle<select id="oang"><option value="principal">Principal (long) axis</option><option value="rect">Smallest bounding rectangle</option></select></label></div>
+      </div>
+      <div><div class="fig"><svg id="p-outline" role="img" aria-label="Plan view of the outline"></svg></div><div id="r-outline"></div></div>
+    </div>
+  </section>
+
+  <section class="view" id="v-rotate">
+    <p class="lead">Rotates a G-code file about Z so it lines up with a part that isn't square to the machine. The rotation goes into the coordinates themselves, so Mach3 runs a plain program: no G68 to survive Feed Hold or Run From Here.</p>
+    <div class="rot-grid">
+      <label class="f">Angle, degrees (CCW +)<input id="rang" inputmode="decimal"></label>
+      <label class="f">Pivot X (program coords)<input id="rpx" inputmode="decimal"></label>
+      <label class="f">Pivot Y (program coords)<input id="rpy" inputmode="decimal"></label>
+      <label class="f">Arc I/J mode<select id="rij"><option value="inc">Incremental (Mach3 default)</option><option value="abs">Absolute</option></select></label>
+    </div>
+    <p class="note" id="rlast"></p>
+    <div class="acts"><label class="f">G-code file<input type="file" id="gfile" accept=".tap,.nc,.gcode,.txt,.ngc,.cnc"></label></div>
+    <details open><summary>…or paste the program</summary><textarea id="gsrc" spellcheck="false" placeholder="Paste G-code here"></textarea></details>
+    <div class="acts"><button class="pri" id="grun">Rotate</button><button id="gdl">Download rotated file</button><button id="gcp">Copy rotated text</button></div>
+    <div id="gmsg"></div>
+    <textarea id="gout" readonly spellcheck="false" aria-label="Rotated program"></textarea>
+    <p class="note">Leaves G53, G28, G30, G10, G52 and G92 lines unrotated, because they are machine or offset coordinates. It refuses arcs in the G18/G19 planes and lines with variables. Always air-cut a rotated program first.</p>
+  </section>
+  <section class="view" id="v-feeds">
+    <div class="grid">
+      <div class="calc">
+        <p class="lead" style="margin:0">Pick a tool and material. If you have a good record for that pair, its numbers load; otherwise try numbers and see the chip load as you type.</p>
+        <label class="f">Tool<select id="ctool"></select></label>
+        <p class="note" id="ctoolinfo" style="margin:0"></p>
+        <label class="f">Material<select id="cmat"></select></label>
+        <label class="f">Operation<select id="cop"></select></label>
+        <div class="form2">
+          <label class="f">Spindle, rpm<input id="crpm" inputmode="decimal"></label>
+          <label class="f">Feed, mm/min<input id="cfeed" inputmode="decimal"></label>
+          <label class="f">Depth of cut (ap), mm<input id="cap" inputmode="decimal"></label>
+          <label class="f">Stepover (ae), mm<input id="cae" inputmode="decimal"></label>
+          <label class="f">Stickout, mm<input id="cstick" inputmode="decimal"></label>
+          <label class="f">Target chip, mm/tooth<input id="cfz" inputmode="decimal" placeholder="optional"></label>
+        </div>
+        <div class="acts"><button class="pri" id="csave">Save to notebook</button><button id="cadd">Add to current setup</button></div>
+      </div>
+      <div>
+        <div id="cres"></div>
+        <h2>Your records for this tool and material</h2><div id="crec"></div>
+        <h2>Same material, other tools</h2><div id="crec2"></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="view" id="v-notebook">
+    <p class="lead">Your cutting records. Copy your paper notebook in here; the Feeds &amp; speeds tab uses these to suggest settings.</p>
+    <div class="filters"><button class="pri" id="nnew">+ New record</button>
+      <label class="f">Tool<select id="ftool"></select></label><label class="f">Material<select id="fmat"></select></label><label class="f">Result<select id="fres"></select></label>
+      <span class="note" id="ncount"></span></div>
+    <form id="nform" class="panel" hidden>
+      <h3 id="nftitle">New record</h3>
+      <div class="form2">
+        <label class="f">Date<input type="date" name="date"></label>
+        <label class="f">Tool<select name="tool"></select></label>
+        <label class="f">Material<select name="mat"></select></label>
+        <label class="f">Operation<select name="op"></select></label>
+        <label class="f">Spindle, rpm<input name="rpm" inputmode="decimal"></label>
+        <label class="f">Feed, mm/min<input name="feed" inputmode="decimal"></label>
+        <label class="f">Depth of cut (ap), mm<input name="ap" inputmode="decimal"></label>
+        <label class="f">Stepover (ae), mm<input name="ae" inputmode="decimal"></label>
+        <label class="f">Stickout, mm<input name="stick" inputmode="decimal"></label>
+        <label class="f">Coolant / air<select name="cool"></select></label>
+        <label class="f">Result<select name="res"></select></label>
+        <label class="f">Source<input name="src"></label>
+        <label class="f wide">Notes (finish, chips, sound, what you'd change)<textarea name="notes" rows="3"></textarea></label>
+      </div>
+      <p class="note" id="nfz"></p><p class="err" id="nfmsg"></p>
+      <div class="acts"><button class="pri" type="submit">Save</button><button type="button" id="ncancel">Cancel</button><button type="button" id="ndel">Delete</button></div>
+    </form>
+    <div class="scroll"><table class="data stack" id="ntable"></table></div>
+    <h2>Backup</h2>
+    <p class="note">Records and setups are stored in this browser only. The backup holds all of them. Save one now and then, and always before clearing browser data or moving to another computer.</p>
+    <div class="acts"><button id="bexp">Save backup (.json)</button><button id="bcsv">Export records (.csv)</button><label class="f">Restore a backup<input type="file" id="bimp" accept=".json,application/json"></label></div>
+    <div id="bmsg"></div>
+    <p class="note" id="appver"></p>
+  </section>
+
+  <section class="view" id="v-tools">
+    <h2 style="margin-top:0">Tools</h2>
+    <p class="note">Loaded from your Fusion libraries "Library" and "RCA-A_v39". Stickout starts as Fusion's body length; change it to the real stickout in your collet. Values above 4 × Ø are marked.</p>
+    <div class="acts"><button class="pri" id="tnew">+ New tool</button></div>
+    <form id="tform" class="panel" hidden>
+      <h3 id="tftitle">New tool</h3>
+      <div class="form2">
+        <label class="f wide">Name<input name="name"></label>
+        <label class="f">Fusion tool #<input name="t" placeholder="T1"></label>
+        <label class="f">Type<select name="type"></select></label>
+        <label class="f">Tool material<select name="tm"></select></label>
+        <label class="f">Diameter, mm<input name="d" inputmode="decimal"></label>
+        <label class="f">Flutes<input name="z" inputmode="numeric"></label>
+        <label class="f">Flute length, mm<input name="lcf" inputmode="decimal"></label>
+        <label class="f">Stickout, mm<input name="stick" inputmode="decimal"></label>
+        <label class="f">Shank Ø, mm<input name="shaft" inputmode="decimal"></label>
+        <label class="f">Library / source<input name="lib"></label>
+        <label class="f wide">Notes<textarea name="notes" rows="2"></textarea></label>
+      </div>
+      <p class="err" id="tfmsg"></p>
+      <div class="acts"><button class="pri" type="submit">Save</button><button type="button" id="tcancel">Cancel</button><button type="button" id="tdel">Delete</button></div>
+    </form>
+    <div class="scroll"><table class="data stack" id="ttable"></table></div>
+    <h2>Materials</h2>
+    <div class="acts"><button class="pri" id="mnew">+ New material</button></div>
+    <form id="mform" class="panel" hidden>
+      <h3 id="mftitle">New material</h3>
+      <div class="form2"><label class="f">Name<input name="name"></label><label class="f wide">Notes (alloy, hardness, grain…)<input name="notes"></label></div>
+      <p class="err" id="mfmsg"></p>
+      <div class="acts"><button class="pri" type="submit">Save</button><button type="button" id="mcancel">Cancel</button><button type="button" id="mdel">Delete</button></div>
+    </form>
+    <table class="data stack" id="mtable"></table>
+  </section>
+</main>
+
+<script>
+/* CNC setup helper - geometry and G-code core. Plain JS, no dependencies. */
+const CNC = (() => {
+  const D2R = Math.PI / 180, R2D = 180 / Math.PI;
+
+  // ---------- number parsing (decimal comma allowed) ----------
+  function num(s) {
+    if (typeof s === 'number') return s;
+    if (s == null) return NaN;
+    s = String(s).trim().replace(/\s+/g, '').replace(',', '.');
+    if (!/^[+-]?(\d+\.?\d*|\.\d+)$/.test(s)) return NaN;
+    return parseFloat(s);
+  }
+
+  // One "x y" pair from a pasted line. Accepts "12.5 30", "12,5 30,1", "12,5;30,1",
+  // "12.5,30.1", "X12.5 Y30.1", tab separated.
+  function parsePair(line) {
+    let t = String(line).trim();
+    if (!t) return null;
+    t = t.replace(/[xyXY]\s*[:=]?\s*/g, ' ').trim();
+    let parts = t.split(/[\s;\t]+/).filter(Boolean);
+    if (parts.length === 1) {
+      const commas = (t.match(/,/g) || []).length;
+      if (commas === 1) parts = t.split(',');
+      else return { error: 'cannot tell where X ends and Y starts: "' + line.trim() + '"' };
+    }
+    if (parts.length !== 2) return { error: 'expected two numbers: "' + line.trim() + '"' };
+    const x = num(parts[0]), y = num(parts[1]);
+    if (!isFinite(x) || !isFinite(y)) return { error: 'not a number: "' + line.trim() + '"' };
+    return { x, y };
+  }
+
+  // ---------- small linear algebra ----------
+  function solve(A, b) {
+    const n = b.length, M = A.map((r, i) => [...r, b[i]]);
+    for (let c = 0; c < n; c++) {
+      let p = c;
+      for (let r = c + 1; r < n; r++) if (Math.abs(M[r][c]) > Math.abs(M[p][c])) p = r;
+      if (Math.abs(M[p][c]) < 1e-14) return null;
+      [M[c], M[p]] = [M[p], M[c]];
+      for (let r = 0; r < n; r++) {
+        if (r === c) continue;
+        const f = M[r][c] / M[c][c];
+        for (let k = c; k <= n; k++) M[r][k] -= f * M[c][k];
+      }
+    }
+    return M.map((r, i) => r[n] / r[i]);
+  }
+  function inverse(A) {
+    const n = A.length, cols = [];
+    for (let i = 0; i < n; i++) {
+      const e = Array(n).fill(0); e[i] = 1;
+      const c = solve(A, e); if (!c) return null; cols.push(c);
+    }
+    return A.map((_, i) => cols.map(c => c[i]));
+  }
+  const mean = a => a.reduce((s, v) => s + v, 0) / a.length;
+  const rms = a => a.length ? Math.sqrt(a.reduce((s, v) => s + v * v, 0) / a.length) : 0;
+  const maxAbs = a => a.reduce((m, v) => Math.max(m, Math.abs(v)), 0);
+  const wrap180 = a => { while (a > 90) a -= 180; while (a <= -90) a += 180; return a; };
+
+  // ---------- circle: algebraic start + geometric least squares ----------
+  function fitCircle(P) {
+    const n = P.length;
+    if (n < 3) return { error: 'Need at least 3 points.' };
+    const mx = mean(P.map(p => p.x)), my = mean(P.map(p => p.y));
+    const A = [[0, 0, 0], [0, 0, 0], [0, 0, 0]], b = [0, 0, 0];
+    for (const p of P) {
+      const u = p.x - mx, v = p.y - my, z = -(u * u + v * v), row = [u, v, 1];
+      for (let i = 0; i < 3; i++) { b[i] += row[i] * z; for (let j = 0; j < 3; j++) A[i][j] += row[i] * row[j]; }
+    }
+    const s = solve(A, b);
+    if (!s) return { error: 'The points lie on a straight line.' };
+    let a = -s[0] / 2, c = -s[1] / 2, r = Math.sqrt(Math.max(a * a + c * c - s[2], 0));
+    let JTJ;
+    for (let it = 0; it < 100; it++) {
+      JTJ = [[0, 0, 0], [0, 0, 0], [0, 0, 0]]; const JTr = [0, 0, 0];
+      for (const p of P) {
+        const dx = p.x - mx - a, dy = p.y - my - c, d = Math.hypot(dx, dy);
+        if (d < 1e-12) continue;
+        const ri = d - r, J = [-dx / d, -dy / d, -1];
+        for (let i = 0; i < 3; i++) { JTr[i] += J[i] * ri; for (let j = 0; j < 3; j++) JTJ[i][j] += J[i] * J[j]; }
+      }
+      const st = solve(JTJ, JTr);
+      if (!st) break;
+      a -= st[0]; c -= st[1]; r -= st[2];
+      if (Math.hypot(st[0], st[1], st[2]) < 1e-12) break;
+    }
+    if (!isFinite(r) || r <= 0) return { error: 'Could not fit a circle to these points.' };
+    const resid = P.map(p => Math.hypot(p.x - mx - a, p.y - my - c) - r);
+    let sigma = null;
+    if (n > 3) {
+      const inv = inverse(JTJ), s2 = resid.reduce((t, v) => t + v * v, 0) / (n - 3);
+      if (inv) sigma = { x: Math.sqrt(s2 * inv[0][0]), y: Math.sqrt(s2 * inv[1][1]), r: Math.sqrt(s2 * inv[2][2]) };
+    }
+    const ang = P.map(p => Math.atan2(p.y - my - c, p.x - mx - a)).sort((u, v) => u - v);
+    let gap = ang[0] + 2 * Math.PI - ang[n - 1];
+    for (let i = 1; i < n; i++) gap = Math.max(gap, ang[i] - ang[i - 1]);
+    return { cx: a + mx, cy: c + my, r, resid, rms: rms(resid), max: maxAbs(resid), sigma, coverage: 360 - gap * R2D, n };
+  }
+
+  // ---------- line direction (total least squares) ----------
+  function scatter(P) {
+    const mx = mean(P.map(p => p.x)), my = mean(P.map(p => p.y));
+    let sxx = 0, syy = 0, sxy = 0;
+    for (const p of P) { const dx = p.x - mx, dy = p.y - my; sxx += dx * dx; syy += dy * dy; sxy += dx * dy; }
+    return { mx, my, sxx, syy, sxy };
+  }
+  const dirAngle = s => 0.5 * Math.atan2(2 * s.sxy, s.sxx - s.syy); // radians, (-90,90]
+
+  // ---------- rectangle: one shared angle for all four edges ----------
+  // S = {front:[], back:[], left:[], right:[]}; front = edge nearest operator (lowest Y),
+  // back = far edge (highest Y), left = lowest X, right = highest X.
+  const SIDES = ['front', 'back', 'left', 'right'];
+  const isLR = n => n === 'left' || n === 'right';
+  function pooledAngle(S, names) {
+    let sxx = 0, syy = 0, sxy = 0, span = 0;
+    for (const nm of names) {
+      const P = S[nm] || [];
+      if (P.length < 2) continue;
+      const sc = scatter(P);
+      // rotate left/right edge scatter by -90 deg so all edges share the front/back direction
+      if (isLR(nm)) { sxx += sc.syy; syy += sc.sxx; sxy -= sc.sxy; } else { sxx += sc.sxx; syy += sc.syy; sxy += sc.sxy; }
+      span = Math.max(span, Math.sqrt(sc.sxx + sc.syy));
+    }
+    if (sxx + syy < 1e-12) return null;
+    return { th: 0.5 * Math.atan2(2 * sxy, sxx - syy), span };
+  }
+  function fitRect(S) {
+    for (const nm of SIDES) if (!S[nm] || S[nm].length < 1) return { error: 'Add at least one point on the ' + nm + ' edge.' };
+    const pa = pooledAngle(S, SIDES);
+    if (!pa) return { error: 'Touch at least one edge twice (points a few cm apart) so the angle can be found.' };
+    const th = pa.th, warnings = [];
+    if (Math.abs(th) > Math.PI / 4) warnings.push('The front/back edges run closer to Y than X. Check that the points are under the right edge names.');
+    const u = { x: Math.cos(th), y: Math.sin(th) }, w = { x: -Math.sin(th), y: Math.cos(th) };
+    const dot = (p, v) => p.x * v.x + p.y * v.y;
+    const off = {
+      front: mean(S.front.map(p => dot(p, w))), back: mean(S.back.map(p => dot(p, w))),
+      left: mean(S.left.map(p => dot(p, u))), right: mean(S.right.map(p => dot(p, u)))
+    };
+    const cu = (off.left + off.right) / 2, cw = (off.front + off.back) / 2;
+    const width = off.right - off.left, height = off.back - off.front;
+    if (width <= 0) warnings.push('Left and right look swapped (left edge has the larger X).');
+    if (height <= 0) warnings.push('Front and back look swapped (front edge should have the smaller Y).');
+    const resid = {};
+    for (const nm of SIDES) resid[nm] = S[nm].map(p => dot(p, isLR(nm) ? u : w) - off[nm]);
+    const all = SIDES.flatMap(nm => resid[nm]);
+    const fb = pooledAngle(S, ['front', 'back']), lr = pooledAngle(S, ['left', 'right']);
+    const squareness = fb && lr ? wrap180((lr.th - fb.th) * R2D) : null;
+    // longest distance between two touches on one edge: sets how well the angle is known
+    let baseline = 0;
+    for (const nm of SIDES) { const P = S[nm]; for (let i = 0; i < P.length; i++) for (let j = i + 1; j < P.length; j++) baseline = Math.max(baseline, Math.hypot(P[i].x - P[j].x, P[i].y - P[j].y)); }
+    if (baseline < 15) warnings.push('The two touches on an edge are less than 15 mm apart, so the angle is rough. Spread them out.');
+    const corners = [[off.left, off.front], [off.right, off.front], [off.right, off.back], [off.left, off.back]]
+      .map(([a, b]) => ({ x: a * u.x + b * w.x, y: a * u.y + b * w.y }));
+    return {
+      cx: cu * u.x + cw * w.x, cy: cu * u.y + cw * w.y, theta: th * R2D, width, height, off, u, w,
+      resid, rms: rms(all), max: maxAbs(all), squareness, baseline, corners, warnings
+    };
+  }
+
+  // ---------- irregular outline ----------
+  function convexHull(P) {
+    const pts = P.map(p => ({ x: p.x, y: p.y })).sort((a, b) => a.x - b.x || a.y - b.y);
+    if (pts.length < 3) return pts;
+    const cr = (o, a, b) => (a.x - o.x) * (b.y - o.y) - (a.y - o.y) * (b.x - o.x);
+    const lo = [], up = [];
+    for (const p of pts) { while (lo.length >= 2 && cr(lo[lo.length - 2], lo[lo.length - 1], p) <= 0) lo.pop(); lo.push(p); }
+    for (let i = pts.length - 1; i >= 0; i--) { const p = pts[i]; while (up.length >= 2 && cr(up[up.length - 2], up[up.length - 1], p) <= 0) up.pop(); up.push(p); }
+    up.pop(); lo.pop();
+    return lo.concat(up);
+  }
+  function boxAt(P, th) {
+    const u = { x: Math.cos(th), y: Math.sin(th) }, w = { x: -Math.sin(th), y: Math.cos(th) };
+    let a0 = Infinity, a1 = -Infinity, b0 = Infinity, b1 = -Infinity;
+    for (const p of P) {
+      const a = p.x * u.x + p.y * u.y, b = p.x * w.x + p.y * w.y;
+      a0 = Math.min(a0, a); a1 = Math.max(a1, a); b0 = Math.min(b0, b); b1 = Math.max(b1, b);
+    }
+    const ca = (a0 + a1) / 2, cb = (b0 + b1) / 2;
+    const corners = [[a0, b0], [a1, b0], [a1, b1], [a0, b1]].map(([a, b]) => ({ x: a * u.x + b * w.x, y: a * u.y + b * w.y }));
+    return { th, cx: ca * u.x + cb * w.x, cy: ca * u.y + cb * w.y, sizeU: a1 - a0, sizeW: b1 - b0, area: (a1 - a0) * (b1 - b0), corners };
+  }
+  function fitOutline(P) {
+    if (P.length < 4) return { error: 'Need at least 4 points around the outline (6-12 is better).' };
+    const hull = convexHull(P);
+    if (hull.length < 3) return { error: 'The points lie on a straight line.' };
+    let best = null;
+    for (let i = 0; i < hull.length; i++) {
+      const a = hull[i], b = hull[(i + 1) % hull.length];
+      let th = Math.atan2(b.y - a.y, b.x - a.x);
+      while (th > Math.PI / 4) th -= Math.PI / 2;
+      while (th <= -Math.PI / 4) th += Math.PI / 2;
+      const bx = boxAt(hull, th);
+      if (!best || bx.area < best.area - 1e-9) best = bx;
+    }
+    const rect = { ...best, theta: best.th * R2D };
+    rect.longAxis = rect.sizeU >= rect.sizeW ? rect.theta : wrap180(rect.theta + 90);
+    // polygon through the touches, ordered by angle around their mean
+    const mx = mean(P.map(p => p.x)), my = mean(P.map(p => p.y));
+    const poly = P.map(p => ({ x: p.x, y: p.y })).sort((a, b) => Math.atan2(a.y - my, a.x - mx) - Math.atan2(b.y - my, b.x - mx));
+    let A = 0, Cx = 0, Cy = 0, Ixx = 0, Iyy = 0, Ixy = 0;
+    for (let i = 0; i < poly.length; i++) {
+      const p = poly[i], q = poly[(i + 1) % poly.length];
+      const x0 = p.x - mx, y0 = p.y - my, x1 = q.x - mx, y1 = q.y - my, cr = x0 * y1 - x1 * y0;
+      A += cr / 2; Cx += (x0 + x1) * cr / 6; Cy += (y0 + y1) * cr / 6;
+      Ixx += (x0 * x0 + x0 * x1 + x1 * x1) * cr / 12;
+      Iyy += (y0 * y0 + y0 * y1 + y1 * y1) * cr / 12;
+      Ixy += (x0 * y1 + 2 * x0 * y0 + 2 * x1 * y1 + x1 * y0) * cr / 24;
+    }
+    const cxl = Cx / A, cyl = Cy / A;
+    const cxx = Ixx / A - cxl * cxl, cyy = Iyy / A - cyl * cyl, cxy = Ixy / A - cxl * cyl;
+    const tr = cxx + cyy, det = cxx * cyy - cxy * cxy, disc = Math.sqrt(Math.max(tr * tr / 4 - det, 0));
+    const l1 = tr / 2 + disc, l2 = Math.max(tr / 2 - disc, 1e-12);
+    const principal = { angle: wrap180(0.5 * Math.atan2(2 * cxy, cxx - cyy) * R2D), ratio: Math.sqrt(l1 / l2) };
+    return { hull, poly, rect, centroid: { cx: cxl + mx, cy: cyl + my }, area: Math.abs(A), principal };
+  }
+
+  // ---------- G-code rotation about Z ----------
+  const fmt = (v, d = 4) => { let s = v.toFixed(d); if (s.includes('.')) s = s.replace(/0+$/, '').replace(/\.$/, ''); return s === '-0' ? '0' : s; };
+  function tokenize(line) {
+    const toks = []; let i = 0;
+    while (i < line.length) {
+      const ch = line[i];
+      if (ch === '(') { const j = line.indexOf(')', i); const e = j < 0 ? line.length : j + 1; toks.push({ t: 'c', raw: line.slice(i, e) }); i = e; continue; }
+      if (ch === ';') { toks.push({ t: 'c', raw: line.slice(i) }); break; }
+      const m = /^([A-Za-z])\s*([+-]?(?:\d+\.?\d*|\.\d+))/.exec(line.slice(i));
+      if (m) { toks.push({ t: 'w', L: m[1].toUpperCase(), v: parseFloat(m[2]), raw: m[0], up: m[1] === m[1].toUpperCase() }); i += m[0].length; continue; }
+      toks.push({ t: 'x', raw: ch }); i++;
+    }
+    return toks;
+  }
+  // opts: {angle (deg CCW), px, py (pivot, program coords), ijIncremental (default true)}
+  function rotateGcode(text, opts) {
+    const th = (opts.angle || 0) * D2R, c = Math.cos(th), s = Math.sin(th);
+    const px = opts.px || 0, py = opts.py || 0;
+    const rotP = (x, y) => [px + (x - px) * c - (y - py) * s, py + (x - px) * s + (y - py) * c];
+    const rotV = (x, y) => [x * c - y * s, x * s + y * c];
+    const st = { abs: true, ijInc: opts.ijIncremental !== false, plane: 17, motion: 0, x: null, y: null };
+    const lines = String(text).split(/\r?\n/), out = [], warnings = [], errors = [];
+    let changed = 0;
+    lines.forEach((line, idx) => {
+      const ln = idx + 1;
+      if (/[#\[]/.test(line.replace(/\([^)]*\)/g, ''))) { errors.push('Line ' + ln + ': uses variables or expressions, which this tool cannot rotate.'); out.push(line); return; }
+      const toks = tokenize(line), words = toks.filter(t => t.t === 'w');
+      const G = words.filter(w => w.L === 'G').map(w => Math.round(w.v * 10) / 10);
+      for (const g of G) {
+        if (g === 90) st.abs = true; else if (g === 91) st.abs = false;
+        else if (g === 90.1) st.ijInc = false; else if (g === 91.1) st.ijInc = true;
+        else if (g === 17 || g === 18 || g === 19) st.plane = g;
+        else if ([0, 1, 2, 3, 73, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89].includes(g)) st.motion = g;
+        else if (g === 68 || g === 69) warnings.push('Line ' + ln + ': the file already uses G68/G69 rotation.');
+      }
+      const get = L => words.find(w => w.L === L);
+      const X = get('X'), Y = get('Y'), I = get('I'), J = get('J');
+      const special = G.find(g => [10, 28, 28.1, 30, 52, 53, 92, 92.1].includes(g));
+      if (special !== undefined) {
+        if (X || Y) {
+          const zeroInc = !st.abs && (!X || X.v === 0) && (!Y || Y.v === 0);
+          if (!(special === 28 || special === 30) || !zeroInc) warnings.push('Line ' + ln + ': G' + special + ' with X/Y left unrotated (machine/offset coordinates).');
+        }
+        if ([28, 30, 53, 92, 52].includes(special) && (X || Y)) { st.x = null; st.y = null; }
+        out.push(line); return;
+      }
+      if (!X && !Y && !I && !J) { out.push(line); return; }
+      const repl = new Map(); const insertAfter = new Map();
+      if (X || Y) {
+        let nx, ny;
+        if (st.abs) {
+          const x = X ? X.v : st.x, y = Y ? Y.v : st.y;
+          if (x == null || y == null) { errors.push('Line ' + ln + ': only one of X/Y given and the other is not known yet. Add both to the first move.'); out.push(line); return; }
+          [nx, ny] = rotP(x, y); st.x = x; st.y = y;
+        } else {
+          const dx = X ? X.v : 0, dy = Y ? Y.v : 0;
+          [nx, ny] = rotV(dx, dy);
+          if (st.x != null) st.x += dx; if (st.y != null) st.y += dy;
+        }
+        if (X) repl.set(X, 'X' + fmt(nx)); if (Y) repl.set(Y, 'Y' + fmt(ny));
+        if (X && !Y) insertAfter.set(X, ' Y' + fmt(ny));
+        if (Y && !X) insertAfter.set(Y, ' X' + fmt(nx));
+      }
+      if ((I || J) && (st.motion === 2 || st.motion === 3)) {
+        if (st.plane !== 17) { errors.push('Line ' + ln + ': arc in G' + st.plane + ' plane cannot be rotated about Z.'); out.push(line); return; }
+        let ni, nj;
+        if (st.ijInc) [ni, nj] = rotV(I ? I.v : 0, J ? J.v : 0);
+        else {
+          if (!I || !J) { errors.push('Line ' + ln + ': absolute-IJ arc needs both I and J.'); out.push(line); return; }
+          [ni, nj] = rotP(I.v, J.v);
+        }
+        if (I) repl.set(I, 'I' + fmt(ni)); if (J) repl.set(J, 'J' + fmt(nj));
+        if (I && !J) insertAfter.set(I, ' J' + fmt(nj));
+        if (J && !I) insertAfter.set(J, ' I' + fmt(ni));
+      } else if (I || J) warnings.push('Line ' + ln + ': I/J outside an arc left unrotated.');
+      out.push(toks.map(t => (repl.has(t) ? (t.up ? repl.get(t) : repl.get(t).toLowerCase()) : t.raw) + (insertAfter.get(t) || '')).join(''));
+      changed++;
+    });
+    const note = '(Rotated ' + fmt(opts.angle || 0) + ' deg about X' + fmt(px) + ' Y' + fmt(py) + ' by CNC setup helper)';
+    const head = out.length && /^\s*%/.test(out[0]) ? 1 : 0;
+    out.splice(head, 0, note);
+    return { text: out.join('\n'), changed, warnings, errors };
+  }
+
+  return { num, parsePair, fitCircle, fitRect, fitOutline, convexHull, rotateGcode, tokenize, fmt, SIDES, D2R, R2D };
+})();
+if (typeof module !== 'undefined') module.exports = CNC;
+
+const FS_SEED = {"seq": 100, "tools": [{"id": "t1", "t": "T1", "name": "11.5 Ball verde", "type": "Ball end mill", "d": 11.5, "z": 3, "lcf": 11, "stick": 60, "shaft": 11, "tm": "Carbide", "lib": "Library, RCA-A", "notes": ""}, {"id": "t2", "t": "T2", "name": "3 mm tapered HSS (unnamed)", "type": "Tapered mill", "d": 3, "z": 4, "lcf": 10, "stick": 25, "shaft": 6, "tm": "HSS", "lib": "Library", "notes": ""}, {"id": "t3", "t": "T4", "name": "0.5mm Diamante fino", "type": "Tapered mill", "d": 0.5, "z": 4, "lcf": 13, "stick": 19, "shaft": 4, "tm": "Diamond", "lib": "Library, RCA-A", "notes": ""}, {"id": "t4", "t": "T3", "name": "4 mm diamantada verde", "type": "Tapered mill", "d": 4, "z": 4, "lcf": 14, "stick": 20, "shaft": 8, "tm": "Diamond", "lib": "Library", "notes": ""}, {"id": "t5", "t": "T4", "name": "2mm Diamante fino", "type": "Tapered mill", "d": 2, "z": 4, "lcf": 13, "stick": 19, "shaft": 4, "tm": "Diamond", "lib": "Library", "notes": ""}, {"id": "t6", "t": "T5", "name": "Precisão 6mm 1 flute", "type": "Flat end mill", "d": 6, "z": 1, "lcf": 33, "stick": 40, "shaft": 6, "tm": "HSS", "lib": "Library", "notes": ""}, {"id": "t7", "t": "T5", "name": "Precisão 4mm 1 flute", "type": "Flat end mill", "d": 4, "z": 1, "lcf": 30, "stick": 35, "shaft": 4, "tm": "HSS", "lib": "Library", "notes": ""}, {"id": "t8", "t": "T5", "name": "Precisão 2mm 1 flute", "type": "Flat end mill", "d": 2, "z": 1, "lcf": 20, "stick": 25, "shaft": 2, "tm": "HSS", "lib": "Library", "notes": ""}, {"id": "t9", "t": "T1", "name": "4 mm - Izar", "type": "Flat end mill", "d": 4, "z": 4, "lcf": 12, "stick": 19, "shaft": 6, "tm": "HSS", "lib": "Library", "notes": ""}, {"id": "t10", "t": "T1", "name": "4 mm - conboom", "type": "Flat end mill", "d": 4, "z": 4, "lcf": 11, "stick": 15, "shaft": 6, "tm": "HSS", "lib": "Library", "notes": ""}, {"id": "t11", "t": "T1", "name": "6 mm - 4 flutes - conboom", "type": "Flat end mill", "d": 6, "z": 4, "lcf": 13, "stick": 18, "shaft": 6, "tm": "HSS", "lib": "Library", "notes": ""}, {"id": "t12", "t": "T1", "name": "2 mm - 4 flutes - conboom", "type": "Flat end mill", "d": 2, "z": 4, "lcf": 6.5, "stick": 15.5, "shaft": 6, "tm": "HSS", "lib": "Library", "notes": ""}, {"id": "t13", "t": "T6", "name": "8 mm - Dormer", "type": "Flat end mill", "d": 8, "z": 4, "lcf": 20, "stick": 25, "shaft": 8, "tm": "HSS", "lib": "Library", "notes": ""}, {"id": "t14", "t": "T7", "name": "D3x10mm longa (4mm shaft)", "type": "Flat end mill", "d": 3, "z": 4, "lcf": 10, "stick": 16, "shaft": 4, "tm": "HSS", "lib": "Library", "notes": ""}, {"id": "t15", "t": "T8", "name": "D2_L14_shaft_D4", "type": "Flat end mill", "d": 2, "z": 4, "lcf": 5, "stick": 22, "shaft": 4, "tm": "HSS", "lib": "Library", "notes": ""}, {"id": "t16", "t": "T3", "name": "6 mm diamantada verde", "type": "Tapered mill", "d": 5.035, "z": 4, "lcf": 16, "stick": 25, "shaft": 8, "tm": "Diamond", "lib": "RCA-A", "notes": ""}, {"id": "t17", "t": "T4", "name": "1mm Diamante fino", "type": "Tapered mill", "d": 0.839, "z": 4, "lcf": 13, "stick": 19, "shaft": 4, "tm": "Diamond", "lib": "RCA-A", "notes": ""}, {"id": "t18", "t": "T8", "name": "30graus Vbit 0.2 mm", "type": "V-bit / chamfer", "d": 11.2, "z": 2, "lcf": 22, "stick": 35, "shaft": 11.2, "tm": "Carbide", "lib": "RCA-A", "notes": ""}], "mats": [{"id": "m1", "name": "Brass", "notes": "Alloy not identified"}, {"id": "m2", "name": "Aluminium", "notes": ""}, {"id": "m3", "name": "Hardwood", "notes": "e.g. maçaranduba"}, {"id": "m4", "name": "Rock – RCA-A sample", "notes": ""}, {"id": "m5", "name": "Sandstone", "notes": ""}, {"id": "m6", "name": "Carbonate rock", "notes": ""}, {"id": "m7", "name": "PET", "notes": ""}], "recs": [{"id": "r1", "date": "", "tool": "t6", "mat": "m3", "op": "Facing", "rpm": 10000, "feed": 1100, "ap": 0.15, "ae": 2, "stick": null, "cool": "none", "res": "good", "src": "Fusion preset", "notes": "Fusion preset \"hard wood facing\""}, {"id": "r2", "date": "", "tool": "t11", "mat": "m1", "op": "", "rpm": 8000, "feed": 950, "ap": 0.2, "ae": 0.45, "stick": null, "cool": "none", "res": "good", "src": "Fusion preset", "notes": "Fusion preset \"Brass\""}, {"id": "r3", "date": "", "tool": "t12", "mat": "m1", "op": "", "rpm": 9000, "feed": 500, "ap": 0.08, "ae": 0.1, "stick": null, "cool": "none", "res": "good", "src": "Fusion preset", "notes": "Fusion preset \"Brass\""}, {"id": "r4", "date": "", "tool": "t13", "mat": "m2", "op": "", "rpm": 4000, "feed": 480, "ap": null, "ae": null, "stick": null, "cool": "none", "res": "good", "src": "Fusion preset", "notes": "Fusion preset \"Aluminio\"; DOC/stepover not stored"}, {"id": "r5", "date": "", "tool": "t14", "mat": "m1", "op": "", "rpm": 8500, "feed": 476, "ap": 0.2, "ae": 0.25, "stick": null, "cool": "none", "res": "good", "src": "Fusion preset", "notes": "Fusion preset \"Brass\"; DOC/stepover were stored but not switched on in Fusion"}, {"id": "r6", "date": "", "tool": "t15", "mat": "m1", "op": "", "rpm": 9000, "feed": 396, "ap": null, "ae": null, "stick": null, "cool": "none", "res": "good", "src": "Fusion preset", "notes": "Fusion preset \"Brass\"; DOC/stepover not stored"}, {"id": "r7", "date": "", "tool": "t1", "mat": "m4", "op": "3D", "rpm": 12000, "feed": 350, "ap": 0.2, "ae": 1, "stick": null, "cool": "flood", "res": "untested", "src": "Fusion preset", "notes": "RCA-A job preset; not confirmed as tested"}, {"id": "r8", "date": "", "tool": "t16", "mat": "m4", "op": "3D", "rpm": 14000, "feed": 550, "ap": null, "ae": null, "stick": null, "cool": "flood", "res": "untested", "src": "Fusion preset", "notes": "RCA-A job preset; not confirmed as tested"}]};
+
+</script>
+<script>
+{
+const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
+const KEY = 'cnc6040-setup-v1', f3 = v => (Math.abs(v) < 5e-4 ? 0 : v).toFixed(3), g3 = v => CNC.fmt(v, 3), f4 = v => CNC.fmt(v, 4);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const EX = {
+  circle: [["287.312","180.364"],["231.911","222.865"],["185.522","180.356"],["218.738","122.815"],["276.020","138.157"]],
+  rect: {front:[["190.945","126.271"],["230.942","126.895"]],back:[["217.257","170.065"]],left:[["181.013","141.799"]],right:[["244.223","152.797"]]},
+  rock: [["294.769","174.787"],["285.410","186.490"],["265.547","185.548"],["249.642","178.546"],["239.574","169.202"],["232.014","159.191"],["227.061","145.992"],["235.209","134.156"],["254.770","135.912"],["268.977","143.927"],["278.156","151.820"],["289.916","160.865"]]
+};
+const DEF = () => ({ tool: '3.175', shim: '0.10', coord: 'machine', fix: '1', lastAngle: null,
+  circle: { side: 'out', pts: EX.circle, ex: true },
+  rect: { side: 'out', origin: 'center', ...JSON.parse(JSON.stringify(EX.rect)), ex: true },
+  outline: { pts: EX.rock, center: 'centroid', angle: 'principal', ex: true },
+  rot: { angle: '0', px: '0', py: '0', ij: 'inc' } });
+let S = null;
+try { S = JSON.parse(localStorage.getItem(KEY)); } catch (e) {}
+if (!S || !S.circle || !S.rect || !S.outline) S = DEF();
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
+
+const L = k => k === 'circle' ? S.circle.pts : k === 'outline' ? S.outline.pts : S.rect[k];
+const own = k => k === 'circle' ? S.circle : k === 'outline' ? S.outline : S.rect;
+const viewOf = k => k === 'circle' ? 'circle' : k === 'outline' ? 'outline' : 'rect';
+const pts = k => L(k).map(([a, b]) => ({ x: CNC.num(a), y: CNC.num(b) })).filter(p => isFinite(p.x) && isFinite(p.y));
+const comp = () => { const t = CNC.num(S.tool), s = CNC.num(S.shim); return (isFinite(t) ? t / 2 : 0) + (isFinite(s) ? s : 0); };
+
+function renderList(k) {
+  const box = $(`[data-list="${k}"]`); if (!box) return;
+  box.innerHTML = L(k).map((p, i) => `<div class="row"><span class="ix">${i + 1}</span>` +
+    [0, 1].map(c => `<label>${c ? 'Y' : 'X'}<input inputmode="decimal" autocomplete="off" data-k="${k}" data-i="${i}" data-c="${c}" value="${esc(p[c])}" aria-label="Touch ${i + 1} ${c ? 'Y' : 'X'}"></label>`).join('') +
+    `<button class="del" data-del="${k}" data-i="${i}" aria-label="Remove touch ${i + 1}">×</button></div>`).join('');
+  box.querySelectorAll('input').forEach(markBad);
+}
+function markBad(inp) { const v = inp.value.trim(); inp.classList.toggle('bad', v !== '' && !isFinite(CNC.num(v))); }
+function exNotes() { $$('[data-ex]').forEach(e => { e.hidden = !own(e.dataset.ex === 'rect' ? 'front' : e.dataset.ex).ex; }); }
+
+// ---------- plan-view plot ----------
+function plot(svg, it) {
+  svg._it = it;
+  const W = svg.clientWidth || 600, H = svg.clientHeight || 360, m = 34;
+  const xs = [], ys = [];
+  for (const p of it.pts) { xs.push(p.x); ys.push(p.y); }
+  for (const s of it.shapes) {
+    if (s.t === 'circle') { xs.push(s.cx - s.r, s.cx + s.r); ys.push(s.cy - s.r, s.cy + s.r); }
+    if (s.t === 'poly') for (const p of s.p) { xs.push(p.x); ys.push(p.y); }
+  }
+  if (!xs.length) { svg.innerHTML = `<text x="${W / 2}" y="${H / 2}" text-anchor="middle" fill="currentColor" opacity=".6" font-size="15">No touches yet</text>`; return; }
+  let x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+  const span = Math.max(x1 - x0, y1 - y0, 1); x0 -= span * .04; x1 += span * .04; y0 -= span * .04; y1 += span * .04;
+  const sc = Math.min((W - 2 * m) / (x1 - x0 || 1), (H - 2 * m) / (y1 - y0 || 1));
+  const ox = (W - (x1 - x0) * sc) / 2, oy = (H - (y1 - y0) * sc) / 2;
+  const X = x => ox + (x - x0) * sc, Y = y => H - oy - (y - y0) * sc;
+  const st = { ink: 'stroke="var(--grn)" fill="none" stroke-width="2"', tool: 'stroke="var(--mut)" fill="none" stroke-width="1.3" stroke-dasharray="5 4"', acc: 'stroke="var(--acc)" fill="none" stroke-width="2"', faint: 'stroke="var(--mut)" fill="var(--line)" fill-opacity=".45" stroke-width="1"' };
+  let h = '';
+  for (const s of it.shapes) {
+    if (s.t === 'circle') h += `<circle cx="${X(s.cx)}" cy="${Y(s.cy)}" r="${s.r * sc}" ${st[s.c]}/>`;
+    if (s.t === 'poly') h += `<path d="M${s.p.map(p => X(p.x) + ' ' + Y(p.y)).join('L')}${s.open ? '' : 'Z'}" ${st[s.c]}/>`;
+    if (s.t === 'line') h += `<line x1="${X(s.a.x)}" y1="${Y(s.a.y)}" x2="${X(s.b.x)}" y2="${Y(s.b.y)}" ${st[s.c]}/>`;
+    if (s.t === 'cross') { const x = X(s.x), y = Y(s.y); h += `<path d="M${x - 11} ${y}H${x + 11}M${x} ${y - 11}V${y + 11}" stroke="var(--acc)" stroke-width="2.5"/><circle cx="${x}" cy="${y}" r="5" fill="none" stroke="var(--acc)" stroke-width="2"/>`; }
+  }
+  it.pts.forEach((p, i) => {
+    const x = X(p.x), y = Y(p.y);
+    h += `<circle cx="${x}" cy="${y}" r="${p.hi ? 7 : 4.5}" fill="${p.hi ? 'var(--org)' : 'var(--blu)'}"/>`;
+    if (W > 420 || p.hi) h += `<text x="${x + 8}" y="${y - 8}" font-size="13" fill="currentColor">${p.lab || i + 1}</text>`;
+  });
+  h += `<g transform="translate(14 ${H - 14})" font-size="12" fill="currentColor"><path d="M0 0H26M0 0V-26" stroke="currentColor" stroke-width="1.5"/><text x="30" y="4">X</text><text x="-4" y="-30">Y</text></g>`;
+  svg.innerHTML = h;
+}
+const ro = new ResizeObserver(es => es.forEach(e => e.target._it && plot(e.target, e.target._it)));
+$$('svg').forEach(s => ro.observe(s));
+
+// ---------- result pieces ----------
+const fixName = () => 'G5' + (3 + +S.fix);
+function commands(x, y, angle) {
+  const out = [];
+  if (S.coord === 'machine') {
+    out.push({ c: `G10 L2 P${S.fix} X${g3(x)} Y${g3(y)}`, d: `Type in MDI. Sets the ${fixName()} X/Y zero here. Z is not changed.` });
+    out.push({ c: `G53 G0 X${g3(x)} Y${g3(y)}`, d: 'Moves the tool over this point to check it by eye. Raise Z first.' });
+  } else {
+    out.push({ c: `G0 X${g3(x)} Y${g3(y)}`, d: 'Moves over this point in the current work coordinates (raise Z first). Then click Zero X and Zero Y.' });
+  }
+  if (angle != null && Math.abs(angle) >= 0.0005)
+    out.push({ c: `G68 X0 Y0 R${f4(angle)}`, d: 'Optional: put this at the start of the program and G69 at the end, so the program turns to match the part. This assumes your Fusion WCS origin is the same point as this zero. Or use the Rotate G-code tab instead.' });
+  return '<h2>Mach3</h2>' + out.map(o => `<div class="cmd"><div><code>${hl(o.c)}</code><button data-copy="${esc(o.c)}">Copy</button></div><p>${o.d}</p></div>`).join('');
+}
+const big = (x, y, cap) => `<div class="big"><div><small>X</small>${f3(x)}</div><div><small>Y</small>${f3(y)}</div><span class="cap">${cap}, ${S.coord === 'machine' ? 'machine' : 'work'} coordinates, mm</span></div>`;
+const hl = c => esc(c).replace(/([A-Z])(-?[\d.]+)/g, (m, l, n) => `<span class="${'GM'.includes(l) ? 'hg' : 'ha'}">${l}</span><span class="hn">${n}</span>`);
+const kv = rows => `<table class="kv">${rows.map(([k, v]) => `<tr><td>${k}</td><td>${v}</td></tr>`).join('')}</table>`;
+const warn = a => a.map(w => `<div class="warn">${w}</div>`).join('');
+const um = v => (v * 1000).toFixed(0) + ' µm';
+const degs = v => f4(v) + '°';
+
+// ---------- circle ----------
+function doCircle() {
+  const P = pts('circle'), svg = $('#p-circle'), out = $('#r-circle'), k = comp();
+  if (P.length < 3) { plot(svg, { pts: P, shapes: [] }); out.innerHTML = `<p class="err">Enter at least 3 touches (${P.length} so far).</p>`; return; }
+  const r = CNC.fitCircle(P);
+  if (r.error) { plot(svg, { pts: P, shapes: [] }); out.innerHTML = `<p class="err">${r.error}</p>`; return; }
+  const inside = S.circle.side === 'in', rp = inside ? r.r + k : r.r - k;
+  (S.fits ||= {}).circle = { x: r.cx, y: r.cy, angle: null, coord: S.coord, desc: `Circle fit (${inside ? 'hole' : 'outside'}), ${P.length} touches, scatter ${P.length > 3 ? um(r.rms) : 'n/a'}, part Ø ${f3(2 * rp)} mm, touch tool Ø${S.tool} + paper ${S.shim}` };
+  const worst = r.resid.map(Math.abs).indexOf(r.max), flag = P.length > 3 && r.max > 0.05;
+  plot(svg, { pts: P.map((p, i) => ({ ...p, hi: flag && i === worst })), shapes: [{ t: 'circle', cx: r.cx, cy: r.cy, r: r.r, c: 'tool' }, { t: 'circle', cx: r.cx, cy: r.cy, r: Math.max(rp, 0), c: 'ink' }, { t: 'cross', x: r.cx, y: r.cy }] });
+  const w = [];
+  if (P.length === 3) w.push('Three touches always fit a circle exactly, so one bad touch would go unnoticed. Add a fourth to check them.');
+  if (flag) w.push(`Touch ${worst + 1} is ${um(r.resid[worst])} off the circle. Re-touch it, or the edge isn't round there.`);
+  if (r.coverage < 180) w.push(`The touches cover only ${r.coverage.toFixed(0)}° of the circle, which makes the center sensitive to touch errors. Spread them around.`);
+  if (rp <= 0) w.push('Diameter after tool compensation is not positive. Check Outside/Inside and the tool diameter.');
+  out.innerHTML = big(r.cx, r.cy, 'Center') + warn(w) + kv([
+    [`${inside ? 'Hole' : 'Part'} diameter (tool ${f3(2 * k)} mm removed)`, f3(2 * rp) + ' mm'],
+    ['Circle through the tool center', 'Ø ' + f3(2 * r.r) + ' mm'],
+    ['Touch scatter (RMS / worst)', P.length > 3 ? um(r.rms) + ' / ' + um(r.max) : 'n/a with 3 touches'],
+    ['Center uncertainty (1σ)', r.sigma ? `± ${um(Math.hypot(r.sigma.x, r.sigma.y))}` : 'needs 4+ touches'],
+    ['Coverage around the circle', r.coverage.toFixed(0) + '°']
+  ]) + commands(r.cx, r.cy, null);
+}
+
+// ---------- rectangle ----------
+function doRect() {
+  const svg = $('#p-rect'), out = $('#r-rect'), k = comp(), Sx = {};
+  for (const n of CNC.SIDES) Sx[n] = pts(n);
+  const all = CNC.SIDES.flatMap(n => Sx[n].map((p, i) => ({ ...p, lab: n[0].toUpperCase() + (i + 1) })));
+  const r = CNC.fitRect(Sx);
+  if (r.error) { plot(svg, { pts: all, shapes: [] }); out.innerHTML = `<p class="err">${r.error}</p>`; return; }
+  const kk = S.rect.side === 'in' ? -k : k, o = r.off;
+  const e = { l: o.left + kk, r: o.right - kk, f: o.front + kk, b: o.back - kk };
+  const at = (a, b) => ({ x: a * r.u.x + b * r.w.x, y: a * r.u.y + b * r.w.y });
+  const part = [at(e.l, e.f), at(e.r, e.f), at(e.r, e.b), at(e.l, e.b)];
+  const og = S.rect.origin, O = og === 'center' ? { x: r.cx, y: r.cy } : at(og[1] === 'l' ? e.l : e.r, og[0] === 'f' ? e.f : e.b);
+  const ln = Math.max(e.r - e.l, 1) * .35;
+  plot(svg, { pts: all, shapes: [{ t: 'poly', p: r.corners, c: 'tool' }, { t: 'poly', p: part, c: 'ink' }, { t: 'line', a: { x: r.cx - r.u.x * ln, y: r.cy - r.u.y * ln }, b: { x: r.cx + r.u.x * ln, y: r.cy + r.u.y * ln }, c: 'acc' }, { t: 'cross', x: O.x, y: O.y }] });
+  S.lastAngle = r.theta;
+  const worstN = CNC.SIDES.map(n => [n, r.resid[n].reduce((m, v) => Math.max(m, Math.abs(v)), 0)]).sort((a, b) => b[1] - a[1])[0];
+  const w = [...r.warnings];
+  if (worstN[1] > 0.05) w.push(`The ${worstN[0]} edge has a touch ${um(worstN[1])} off its line. Re-touch it, or the edge isn't straight.`);
+  const names = { center: 'Center', fl: 'Front-left corner', fr: 'Front-right corner', bl: 'Back-left corner', br: 'Back-right corner' };
+  (S.fits ||= {}).rect = { x: O.x, y: O.y, angle: r.theta, coord: S.coord, desc: `Rectangle fit, zero at ${names[og].toLowerCase()}, ${all.length} touches, rotation ${degs(r.theta)}, part ${f3(e.r - e.l)} × ${f3(e.b - e.f)} mm, touch tool Ø${S.tool} + paper ${S.shim}` };
+  out.innerHTML = big(O.x, O.y, names[og]) + warn(w) + kv([
+    ['Rotation of the part (CCW +, from X)', degs(r.theta)],
+    [`Part size X × Y (tool ${f3(2 * k)} mm removed)`, f3(e.r - e.l) + ' × ' + f3(e.b - e.f) + ' mm'],
+    ['Squareness (left/right vs front/back)', r.squareness == null ? 'touch both pairs twice to check' : degs(r.squareness) + ' off 90°'],
+    ['Edge touch scatter (RMS / worst)', um(r.rms) + ' / ' + um(r.max)],
+    ['Center', f3(r.cx) + ', ' + f3(r.cy)]
+  ]) + commands(O.x, O.y, r.theta);
+}
+
+// ---------- outline ----------
+function doOutline() {
+  const P = pts('outline'), svg = $('#p-outline'), out = $('#r-outline'), k = comp();
+  const r = P.length >= 4 ? CNC.fitOutline(P) : { error: `Enter at least 4 touches (${P.length} so far); 6–12 is better.` };
+  if (r.error) { plot(svg, { pts: P, shapes: [] }); out.innerHTML = `<p class="err">${r.error}</p>`; return; }
+  const useC = S.outline.center === 'rect' ? { x: r.rect.cx, y: r.rect.cy } : { x: r.centroid.cx, y: r.centroid.cy };
+  const ang = S.outline.angle === 'rect' ? r.rect.longAxis : r.principal.angle, a = ang * CNC.D2R;
+  const half = Math.max(r.rect.sizeU, r.rect.sizeW) * .6;
+  plot(svg, { pts: P, shapes: [{ t: 'poly', p: r.poly, c: 'faint' }, { t: 'poly', p: r.rect.corners, c: 'tool' },
+    { t: 'line', a: { x: useC.x - Math.cos(a) * half, y: useC.y - Math.sin(a) * half }, b: { x: useC.x + Math.cos(a) * half, y: useC.y + Math.sin(a) * half }, c: 'acc' }, { t: 'cross', x: useC.x, y: useC.y }] });
+  S.lastAngle = ang;
+  (S.fits ||= {}).outline = { x: useC.x, y: useC.y, angle: ang, coord: S.coord, desc: `Rock outline, ${S.outline.center === 'rect' ? 'bounding-rectangle center' : 'area centroid'}, ${P.length} touches, long axis ${degs(ang)}, touch tool Ø${S.tool} + paper ${S.shim}` };
+  const w = [];
+  if (r.principal.ratio < 1.15) w.push('The outline is nearly round, so its long axis is poorly defined. Treat the angle with caution.');
+  if (r.hull.length < P.length) w.push(`${P.length - r.hull.length} touch(es) lie in a hollow of the outline. The bounding rectangle ignores them; the centroid uses them.`);
+  out.innerHTML = big(useC.x, useC.y, S.outline.center === 'rect' ? 'Bounding-rectangle center' : 'Area centroid') + warn(w) + kv([
+    ['Long axis, CCW from X (in use)', degs(ang)],
+    ['Principal axis / bounding-rectangle axis', degs(r.principal.angle) + ' / ' + degs(r.rect.longAxis)],
+    ['Centroid', f3(r.centroid.cx) + ', ' + f3(r.centroid.cy)],
+    ['Bounding-rectangle center', f3(r.rect.cx) + ', ' + f3(r.rect.cy)],
+    [`Bounding rectangle (tool ${f3(2 * k)} mm removed)`, f3(Math.max(r.rect.sizeU, r.rect.sizeW) - 2 * k) + ' × ' + f3(Math.min(r.rect.sizeU, r.rect.sizeW) - 2 * k) + ' mm'],
+    ['Elongation (long / short spread)', r.principal.ratio.toFixed(2)]
+  ]) + '<p class="note">The centroid is taken from the tool-center path, which sits slightly outside the real edge. On compact shapes the shift is negligible. The G68 line below turns a program drawn with its long side along X.</p>' + commands(useC.x, useC.y, ang);
+}
+
+// ---------- G-code rotate ----------
+let rotated = '', fname = 'program.tap';
+function lastNote() { $('#rlast').innerHTML = S.lastAngle != null ? `Last part angle found: <b>${degs(S.lastAngle)}</b> <button id="uselast" style="min-height:36px;margin-left:8px">Use it, pivot 0,0</button>` : ''; }
+function doRotate() {
+  const angle = CNC.num(S.rot.angle), px = CNC.num(S.rot.px), py = CNC.num(S.rot.py), src = $('#gsrc').value;
+  const m = $('#gmsg');
+  if (!src.trim()) { m.innerHTML = '<p class="err">Load or paste a program first.</p>'; return; }
+  if (![angle, px, py].every(isFinite)) { m.innerHTML = '<p class="err">Angle and pivot must be numbers.</p>'; return; }
+  const r = CNC.rotateGcode(src, { angle, px, py, ijIncremental: S.rot.ij === 'inc' });
+  rotated = r.text; $('#gout').value = r.text;
+  m.innerHTML = (r.errors.length ? `<p class="err">${r.errors.length} line(s) could not be rotated. Don't run this file:</p>` + warn(r.errors.slice(0, 12)) : `<p><b>${r.changed}</b> lines rotated by ${degs(angle)} about X${f4(px)} Y${f4(py)}.</p>`) + warn(r.warnings.slice(0, 12));
+}
+function download() {
+  if (!rotated) { $('#gmsg').innerHTML = '<p class="err">Rotate a program first.</p>'; return; }
+  const ang = f4(CNC.num(S.rot.angle)).replace('-', 'm').replace('.', 'p');
+  saveFile(fname.replace(/(\.[^.]+)?$/, `_rot${ang}$1`), rotated.replace(/\n/g, '\r\n'), $('#gmsg'));
+}
+async function copyText(t, btn) {
+  const o = btn.textContent; let ok = false;
+  try { await navigator.clipboard.writeText(t); ok = true; } catch (e) { ok = copyFallback(t); }
+  btn.textContent = ok ? 'Copied' : 'Select and copy by hand';
+  if (ok) setTimeout(() => btn.textContent = o, 1200);
+}
+
+// ---------- wiring ----------
+const run = { circle: doCircle, rect: doRect, outline: doOutline };
+function refresh(v) { (v ? [v] : Object.keys(run)).forEach(n => run[n]()); exNotes(); lastNote(); save(); }
+function initInputs() {
+  $('#tool').value = S.tool; $('#shim').value = S.shim; $('#fix').value = S.fix;
+  $(`input[name=coord][value=${S.coord}]`).checked = true;
+  $(`input[name=cside][value=${S.circle.side}]`).checked = true;
+  $(`input[name=rside][value=${S.rect.side}]`).checked = true;
+  $('#rorig').value = S.rect.origin; $('#ocen').value = S.outline.center; $('#oang').value = S.outline.angle;
+  $('#rang').value = S.rot.angle; $('#rpx').value = S.rot.px; $('#rpy').value = S.rot.py; $('#rij').value = S.rot.ij;
+  ['circle', 'outline', ...CNC.SIDES].forEach(renderList);
+}
+document.addEventListener('input', ev => {
+  const t = ev.target;
+  if (t.dataset.k) { const k = t.dataset.k; L(k)[+t.dataset.i][+t.dataset.c] = t.value; own(k).ex = false; markBad(t); refresh(viewOf(k)); return; }
+  const map = { tool: 'tool', shim: 'shim' };
+  if (map[t.id]) { S[map[t.id]] = t.value; markBad(t); refresh(); return; }
+  if (['rang', 'rpx', 'rpy'].includes(t.id)) { S.rot[{ rang: 'angle', rpx: 'px', rpy: 'py' }[t.id]] = t.value; markBad(t); save(); }
+});
+document.addEventListener('change', ev => {
+  const t = ev.target;
+  if (t.name === 'coord') S.coord = t.value; else if (t.id === 'fix') S.fix = t.value;
+  else if (t.name === 'cside') S.circle.side = t.value; else if (t.name === 'rside') S.rect.side = t.value;
+  else if (t.id === 'rorig') S.rect.origin = t.value; else if (t.id === 'ocen') S.outline.center = t.value;
+  else if (t.id === 'oang') S.outline.angle = t.value; else if (t.id === 'rij') { S.rot.ij = t.value; save(); return; }
+  else if (t.id === 'gfile' && t.files[0]) { fname = t.files[0].name; t.files[0].text().then(x => { $('#gsrc').value = x; doRotate(); }); return; }
+  else return;
+  refresh();
+});
+document.addEventListener('keydown', ev => {
+  const t = ev.target; if (ev.key !== 'Enter' || !t.dataset.k) return;
+  ev.preventDefault(); const k = t.dataset.k, i = +t.dataset.i;
+  if (t.dataset.c === '0') { $(`[data-k="${k}"][data-i="${i}"][data-c="1"]`).focus(); return; }
+  if (i === L(k).length - 1) { L(k).push(['', '']); renderList(k); }
+  $(`[data-k="${k}"][data-i="${i + 1}"][data-c="0"]`).focus();
+});
+document.addEventListener('click', ev => {
+  const b = ev.target.closest('button'); if (!b) return;
+  const d = b.dataset;
+  if (d.add) { const k = d.add; if (own(k).ex) clearSet(viewOf(k)); L(k).push(['', '']); renderList(k); refresh(viewOf(k)); $(`[data-k="${k}"][data-i="${L(k).length - 1}"][data-c="0"]`).focus(); }
+  else if (d.del) { L(d.del).splice(+d.i, 1); own(d.del).ex = false; renderList(d.del); refresh(viewOf(d.del)); }
+  else if (d.clear) {
+    if (b._armed) { clearSet(d.clear); refresh(d.clear); b.textContent = b._txt; b._armed = false; }
+    else { b._armed = true; b._txt = b.textContent; b.textContent = 'Click again to clear'; setTimeout(() => { if (b._armed) { b._armed = false; b.textContent = b._txt; } }, 3000); }
+  }
+  else if (d.paste) {
+    const k = d.paste, box = $(`[data-pastebox="${k}"]`), msg = $(`[data-pastemsg="${k}"]`), errs = [], add = [];
+    box.value.split(/\r?\n/).forEach(l => { const p = CNC.parsePair(l); if (!p) return; if (p.error) errs.push(p.error); else add.push([String(p.x), String(p.y)]); });
+    if (own(k).ex) clearSet(viewOf(k));
+    const arr = L(k); while (arr.length && arr[arr.length - 1].every(v => !String(v).trim())) arr.pop();
+    arr.push(...add); renderList(k); refresh(viewOf(k));
+    msg.textContent = `${add.length} added.` + (errs.length ? ' Skipped: ' + errs.join('; ') : ''); if (!errs.length) box.value = '';
+  }
+  else if (d.copy) copyText(d.copy, b);
+  else if (b.id === 'grun') doRotate();
+  else if (b.id === 'gdl') download();
+  else if (b.id === 'gcp') { if (rotated) copyText(rotated, b); }
+  else if (b.id === 'uselast') { S.rot.angle = f4(S.lastAngle); S.rot.px = '0'; S.rot.py = '0'; $('#rang').value = S.rot.angle; $('#rpx').value = '0'; $('#rpy').value = '0'; save(); }
+});
+function clearSet(v) {
+  if (v === 'circle') { S.circle.pts = [['', ''], ['', ''], ['', '']]; S.circle.ex = false; renderList('circle'); }
+  if (v === 'outline') { S.outline.pts = [['', ''], ['', ''], ['', ''], ['', '']]; S.outline.ex = false; renderList('outline'); }
+  if (v === 'rect') { CNC.SIDES.forEach(n => { S.rect[n] = [['', '']]; renderList(n); }); S.rect.ex = false; }
+}
+// ---------- feeds & speeds, notebook, tools & materials ----------
+if (!S.fs || !Array.isArray(S.fs.tools)) S.fs = JSON.parse(JSON.stringify(FS_SEED));
+if (!S.calc) S.calc = { tool: 't11', mat: 'm1', op: '', rpm: '8000', feed: '950', ap: '0.2', ae: '0.45', stick: '18', fzT: '' };
+if (!S.nb) S.nb = { tool: '', mat: '', res: '' };
+const FS = S.fs;
+const OPS = ['Facing', 'Pocket', 'Contour', 'Slot', 'Adaptive', 'Drilling', '3D roughing', '3D finishing', 'Engraving', 'Other'];
+const RES = { good: 'Good', ok: 'Acceptable', chatter: 'Chatter', burn: 'Burn / melt', broke: 'Tool broke', untested: 'Not tested yet' };
+const COOL = { none: 'None', air: 'Air', mist: 'Mist', flood: 'Flood' };
+const TTYPES = ['Flat end mill', 'Ball end mill', 'Bull nose', 'Tapered mill', 'V-bit / chamfer', 'Drill', 'Other'];
+const TMATS = ['Carbide', 'HSS', 'Diamond', 'Other'];
+const tool = id => FS.tools.find(t => t.id === id), mat = id => FS.mats.find(m => m.id === id);
+const tname = id => { const t = tool(id); return t ? t.name : '(deleted tool)'; };
+const mname = id => { const m = mat(id); return m ? m.name : '(deleted material)'; };
+const newId = p => p + (++FS.seq);
+const n_ = v => { const x = CNC.num(v); return isFinite(x) ? x : null; };
+const trimZ = s => s.includes('.') ? s.replace(/0+$/, '').replace(/\.$/, '') : s;
+const fn = (v, d) => v == null || !isFinite(v) ? '' : trimZ((+v).toFixed(d));
+const rctf = (ae, d) => ae != null && ae > 0 && d > 0 && ae < d / 2 ? Math.sqrt(1 - (1 - 2 * ae / d) ** 2) : 1;
+const fzOf = r => { const t = tool(r.tool); return t && r.rpm && r.feed ? r.feed / (r.rpm * (t.z || 1)) : null; };
+const pill = k => `<span class="pill p-${k}">${RES[k] || esc(k)}</span>`;
+const today = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+const opt = (v, label, sel) => `<option value="${esc(v)}"${v === sel ? ' selected' : ''}>${esc(label)}</option>`;
+const toolLabel = t => t.name + (t.d ? ` (Ø${fn(t.d, 3)}, ${t.z}F)` : '');
+const toolOpts = (sel, any) => (any ? opt('', 'All tools', sel) : '') + FS.tools.slice().sort((a, b) => a.name.localeCompare(b.name)).map(t => opt(t.id, toolLabel(t), sel)).join('');
+const matOpts = (sel, any) => (any ? opt('', 'All materials', sel) : '') + FS.mats.map(m => opt(m.id, m.name, sel)).join('');
+const sortedRecs = () => FS.recs.slice().sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+const bestRec = (tid, mid) => sortedRecs().find(r => r.tool === tid && r.mat === mid && r.res === 'good');
+const inFrame = (() => { try { return window.self !== window.top; } catch (e) { return true; } })();
+
+// Copy without the async clipboard API (blocked in some frames and on file:// pages).
+function copyFallback(text) {
+  try {
+    const ta = document.createElement('textarea'); ta.value = text; ta.setAttribute('readonly', '');
+    ta.style.cssText = 'position:fixed;top:0;left:0;width:1px;height:1px;opacity:0';
+    document.body.appendChild(ta); ta.select(); const ok = document.execCommand('copy'); ta.remove(); return ok;
+  } catch (e) { return false; }
+}
+// Last resort: show the text so it can be selected and copied by hand.
+function showForHand(name, text, msgEl) {
+  msgEl.innerHTML = `<p class="note">This page can't save files or copy automatically here. Click in the box below, select everything (Ctrl+A), copy it (Ctrl+C) and paste it into a file named <b>${esc(name)}</b>.</p><textarea class="handcopy" readonly spellcheck="false" aria-label="Contents to copy"></textarea>`;
+  const ta = msgEl.querySelector('textarea'); ta.value = text; ta.focus(); ta.select();
+}
+function saveFile(name, text, msgEl) {
+  if (inFrame) {
+    const done = () => { msgEl.innerHTML = `<p class="note">The online version can't save files, so the contents were copied instead. Paste them into a file named <b>${esc(name)}</b>, or use the offline copy of this page.</p>`; };
+    const p = navigator.clipboard && navigator.clipboard.writeText ? navigator.clipboard.writeText(text) : Promise.reject(new Error('no clipboard'));
+    p.then(done, () => { if (copyFallback(text)) done(); else showForHand(name, text, msgEl); });
+    return;
+  }
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([text], { type: 'text/plain' })); a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+  msgEl.innerHTML = `<p class="note">Saved <b>${esc(name)}</b> to your downloads.</p>`;
+}
+function confirm2(b, label) {
+  if (b._armed) { b._armed = false; b.textContent = b._txt; return true; }
+  b._armed = true; b._txt = b.textContent; b.textContent = label || 'Click again to delete';
+  setTimeout(() => { if (b._armed) { b._armed = false; b.textContent = b._txt; } }, 3000);
+  return false;
+}
+
+// ----- calculator -----
+const CALCMAP = { crpm: 'rpm', cfeed: 'feed', cap: 'ap', cae: 'ae', cstick: 'stick', cfz: 'fzT' };
+function setCalcInputs() {
+  for (const [id, k] of Object.entries(CALCMAP)) $('#' + id).value = S.calc[k] ?? '';
+  $('#ctool').innerHTML = toolOpts(S.calc.tool); $('#cmat').innerHTML = matOpts(S.calc.mat);
+  $('#cop').innerHTML = opt('', '(any)', S.calc.op) + OPS.map(o => opt(o, o, S.calc.op)).join('');
+}
+function loadRec(r) {
+  if (!r) return;
+  const s = v => v == null ? '' : String(v);
+  Object.assign(S.calc, { rpm: s(r.rpm), feed: s(r.feed), ap: s(r.ap), ae: s(r.ae), op: r.op || S.calc.op });
+  if (r.stick != null) S.calc.stick = s(r.stick);
+  setCalcInputs(); doFeeds(); save();
+}
+function recTable(list, cur, other) {
+  if (!list.length) return '<p class="note">None yet.</p>';
+  const head = `<tr><th>Date</th>${other ? '<th>Tool</th>' : ''}<th>Op</th><th class="n">rpm</th><th class="n">Feed</th><th class="n">fz</th><th class="n">ap</th><th class="n">ae</th><th>Result</th><th class="n">${other ? 'Scaled to this tool' : ''}</th><th></th></tr>`;
+  const body = list.map(r => {
+    const t = tool(r.tool), fz = fzOf(r);
+    let match = '';
+    if (t && fz && cur) {
+      const both = r.ae != null && cur.ae != null, scale = Math.min(1, cur.d / t.d);
+      match = fn(fz * (both ? rctf(r.ae, t.d) / rctf(cur.ae, cur.d) : 1) * scale * cur.n * cur.z, 0);
+    }
+    if (!other) match = '';
+    const btn = other ? (match ? `<button class="sm" data-usefeed="${match}">Use ${match}</button>` : '') : `<button class="sm" data-load="${r.id}">Load</button>`;
+    return `<tr><td>${esc(r.date || '—')}</td>${other ? `<td>${esc(tname(r.tool))}</td>` : ''}<td>${esc(r.op || '')}</td><td class="n">${fn(r.rpm, 0)}</td><td class="n">${fn(r.feed, 0)}</td><td class="n">${fn(fz, 4)}</td><td class="n">${fn(r.ap, 3)}</td><td class="n">${fn(r.ae, 3)}</td><td>${pill(r.res)}</td><td class="n">${match}</td><td>${btn}</td></tr>`;
+  }).join('');
+  return `<div class="scroll"><table class="data stack"><thead>${head}</thead><tbody>${body}</tbody></table></div>`;
+}
+function doFeeds() {
+  const c = S.calc, t = tool(c.tool), out = $('#cres');
+  $('#ctoolinfo').innerHTML = t ? `${esc(t.type)} · ${esc(t.tm)} · Ø ${fn(t.d, 3)} mm · ${t.z} flute${t.z > 1 ? 's' : ''} · flute length ${t.lcf ?? '?'} mm${t.t ? ' · Fusion ' + esc(t.t) : ''}` : 'Pick a tool, or add one in Tools & materials.';
+  if (!t) { out.innerHTML = ''; $('#crec').innerHTML = ''; $('#crec2').innerHTML = ''; return; }
+  const n = n_(c.rpm), F = n_(c.feed), ap = n_(c.ap), ae = n_(c.ae), L = n_(c.stick), d = t.d, z = t.z || 1, w = [];
+  let cur = null;
+  if (!n || !F) out.innerHTML = '<p class="err">Enter spindle speed and feed.</p>';
+  else {
+    cur = { n, z, d, ae };
+    const fz = F / (n * z), vc = Math.PI * d * n / 1000, k = rctf(ae, d), hex = fz * k;
+    if (n < 3000) w.push('Below about 3000 rpm the 2.2 kW spindle has little torque.');
+    if (n > 24000) w.push('Above the spindle\'s 24000 rpm maximum.');
+    if (ae != null && ae > d) w.push('Stepover is larger than the tool diameter.');
+    if (ap != null && t.lcf && ap > t.lcf) w.push('Depth of cut is more than the flute length.');
+    if (L && L / d > 4) w.push(`Stickout is ${(L / d).toFixed(1)} × Ø, so the tool bends about ${fn((L / d / 3) ** 3, 1)} × as much as at 3 × Ø. Expect chatter: shorten the tool or take lighter passes.`);
+    const rows = [
+      ['Chip thickness at this stepover', ae == null ? 'enter stepover' : k < 1 ? `${fn(hex, 4)} mm (thinned to ${(k * 100).toFixed(0)} %)` : `${fn(hex, 4)} mm (no thinning, stepover ≥ ½ Ø)`],
+      ['Material removal', ap != null && ae != null ? fn(ap * ae * F / 1000, 3) + ' cm³/min' : 'enter depth and stepover'],
+      ['Stickout', L ? `${fn(L, 1)} mm = ${(L / d).toFixed(1)} × Ø` : 'enter stickout']
+    ];
+    const fzT = n_(c.fzT);
+    if (fzT) { const Ft = fzT / k * n * z; rows.push([`Feed for a ${fn(fzT, 4)} mm chip${k < 1 ? ' (thinning corrected)' : ''}`, `${fn(Ft, 0)} mm/min <button class="sm" data-usefeed="${fn(Ft, 0)}">Use</button>`]); }
+    out.innerHTML = `<div class="big"><div><small>fz</small>${fn(fz, 4)}</div><div><small>Vc</small>${fn(vc, 0)}</div><span class="cap">feed per tooth in mm · surface speed in m/min</span></div>` + warn(w) + kv(rows);
+  }
+  const mine = sortedRecs().filter(r => r.tool === c.tool && r.mat === c.mat);
+  const others = sortedRecs().filter(r => r.tool !== c.tool && r.mat === c.mat);
+  $('#crec').innerHTML = recTable(mine, cur, false);
+  $('#crec2').innerHTML = recTable(others, cur, true) + (others.length && cur ? '<p class="note">"Scaled to this tool" is the feed that gives this tool, at the current rpm, the same chip as in that cut. It is corrected for stepover when both stepovers are known, and reduced in proportion to diameter when this tool is smaller. Treat it as a starting point and cut conservatively.</p>' : '');
+}
+
+// ----- notebook -----
+function renderNotebook() {
+  $('#ftool').innerHTML = toolOpts(S.nb.tool, true); $('#fmat').innerHTML = matOpts(S.nb.mat, true);
+  $('#fres').innerHTML = opt('', 'All results', S.nb.res) + Object.entries(RES).map(([k, v]) => opt(k, v, S.nb.res)).join('');
+  const list = sortedRecs().filter(r => (!S.nb.tool || r.tool === S.nb.tool) && (!S.nb.mat || r.mat === S.nb.mat) && (!S.nb.res || r.res === S.nb.res));
+  $('#ncount').textContent = `${list.length} of ${FS.recs.length} records`;
+  $('#ntable').innerHTML = list.length ? `<thead><tr><th>Date</th><th>Tool</th><th>Material</th><th>Op</th><th class="n">rpm</th><th class="n">Feed</th><th class="n">fz</th><th class="n">ap</th><th class="n">ae</th><th class="n">Stickout</th><th>Coolant</th><th>Result</th><th>Notes</th><th></th></tr></thead><tbody>` +
+    list.map(r => `<tr><td>${esc(r.date || '—')}</td><td>${esc(tname(r.tool))}</td><td>${esc(mname(r.mat))}</td><td>${esc(r.op || '')}</td><td class="n">${fn(r.rpm, 0)}</td><td class="n">${fn(r.feed, 0)}</td><td class="n">${fn(fzOf(r), 4)}</td><td class="n">${fn(r.ap, 3)}</td><td class="n">${fn(r.ae, 3)}</td><td class="n">${fn(r.stick, 1)}</td><td>${COOL[r.cool] || ''}</td><td>${pill(r.res)}</td><td class="notes">${esc(r.notes || '')}${r.src ? `<br><small>${esc(r.src)}</small>` : ''}</td><td><button class="sm" data-edit-rec="${r.id}">Edit</button></td></tr>`).join('') + '</tbody>'
+    : '<tbody><tr><td>No records match.</td></tr></tbody>';
+}
+let editRec = null;
+function openRec(id) {
+  editRec = id; const f = $('#nform'), r = id ? FS.recs.find(x => x.id === id) : null;
+  f.tool.innerHTML = toolOpts(r ? r.tool : (S.nb.tool || S.calc.tool)); f.mat.innerHTML = matOpts(r ? r.mat : (S.nb.mat || S.calc.mat));
+  f.op.innerHTML = opt('', '—', r ? r.op : '') + OPS.map(o => opt(o, o, r ? r.op : '')).join('');
+  f.cool.innerHTML = Object.entries(COOL).map(([k, v]) => opt(k, v, r ? r.cool : 'none')).join('');
+  f.res.innerHTML = Object.entries(RES).map(([k, v]) => opt(k, v, r ? r.res : 'good')).join('');
+  const s = v => v == null ? '' : String(v);
+  f.date.value = r ? r.date : today();
+  for (const k of ['rpm', 'feed', 'ap', 'ae', 'stick']) f[k].value = r ? s(r[k]) : '';
+  if (!r) { const t = tool(f.tool.value); if (t && t.stick != null) f.stick.value = t.stick; }
+  f.src.value = r ? r.src || '' : 'Notebook'; f.notes.value = r ? r.notes || '' : '';
+  $('#nftitle').textContent = r ? 'Edit record' : 'New record'; $('#ndel').hidden = !r;
+  f.hidden = false; nfzLive(); f.scrollIntoView({ block: 'start', behavior: 'smooth' }); f.date.focus({ preventScroll: true });
+}
+function nfzLive() {
+  const f = $('#nform'), t = tool(f.tool.value), n = n_(f.rpm.value), F = n_(f.feed.value);
+  $('#nfz').textContent = t && n && F ? `fz = ${fn(F / (n * (t.z || 1)), 4)} mm/tooth · Vc = ${fn(Math.PI * t.d * n / 1000, 0)} m/min` : '';
+}
+function saveRec() {
+  const f = $('#nform'), r = { date: f.date.value, tool: f.tool.value, mat: f.mat.value, op: f.op.value, cool: f.cool.value, res: f.res.value, src: f.src.value.trim(), notes: f.notes.value.trim() };
+  for (const k of ['rpm', 'feed', 'ap', 'ae', 'stick']) r[k] = n_(f[k].value);
+  if (!r.rpm || !r.feed) { $('#nfmsg').textContent = 'Enter at least rpm and feed.'; return; }
+  if (editRec) Object.assign(FS.recs.find(x => x.id === editRec), r); else FS.recs.push({ id: newId('r'), ...r });
+  $('#nfmsg').textContent = ''; f.hidden = true; editRec = null; save(); renderFS();
+}
+
+// ----- tools & materials -----
+function renderTools() {
+  const cnt = id => FS.recs.filter(r => r.tool === id).length;
+  $('#ttable').innerHTML = `<thead><tr><th>Fusion #</th><th>Name</th><th>Type</th><th>Material</th><th class="n">Ø</th><th class="n">Flutes</th><th class="n">Flute len</th><th class="n">Stickout</th><th>Library</th><th class="n">Records</th><th></th></tr></thead><tbody>` +
+    FS.tools.map(t => `<tr><td>${esc(t.t || '')}</td><td>${esc(t.name)}</td><td>${esc(t.type || '')}</td><td>${esc(t.tm || '')}</td><td class="n">${fn(t.d, 3)}</td><td class="n">${t.z ?? ''}</td><td class="n">${fn(t.lcf, 1)}</td><td class="n${t.stick && t.d && t.stick / t.d > 4 ? ' hot' : ''}">${fn(t.stick, 1)}</td><td>${esc(t.lib || '')}</td><td class="n">${cnt(t.id)}</td><td><button class="sm" data-edit-tool="${t.id}">Edit</button></td></tr>`).join('') + '</tbody>';
+  $('#mtable').innerHTML = `<thead><tr><th>Material</th><th>Notes</th><th class="n">Records</th><th></th></tr></thead><tbody>` +
+    FS.mats.map(m => `<tr><td>${esc(m.name)}</td><td>${esc(m.notes || '')}</td><td class="n">${FS.recs.filter(r => r.mat === m.id).length}</td><td><button class="sm" data-edit-mat="${m.id}">Edit</button></td></tr>`).join('') + '</tbody>';
+}
+let editTool = null, editMat = null;
+function openTool(id) {
+  editTool = id; const f = $('#tform'), t = id ? tool(id) : null, s = v => v == null ? '' : String(v);
+  f.type.innerHTML = TTYPES.map(o => opt(o, o, t ? t.type : 'Flat end mill')).join('');
+  f.tm.innerHTML = TMATS.map(o => opt(o, o, t ? t.tm : 'Carbide')).join('');
+  for (const k of ['name', 't', 'd', 'z', 'lcf', 'stick', 'shaft', 'lib', 'notes']) f[k].value = t ? s(t[k]) : (k === 'lib' ? 'Mine' : '');
+  $('#tftitle').textContent = t ? 'Edit tool' : 'New tool'; $('#tdel').hidden = !t; $('#tfmsg').textContent = '';
+  f.hidden = false; f.scrollIntoView({ block: 'start', behavior: 'smooth' }); f.name.focus({ preventScroll: true });
+}
+function saveTool() {
+  const f = $('#tform'), t = { name: f.name.value.trim(), t: f.t.value.trim(), type: f.type.value, tm: f.tm.value, lib: f.lib.value.trim(), notes: f.notes.value.trim() };
+  for (const k of ['d', 'z', 'lcf', 'stick', 'shaft']) t[k] = n_(f[k].value);
+  if (!t.name || !(t.d > 0) || !(t.z >= 1)) { $('#tfmsg').textContent = 'Name, diameter and flutes are needed.'; return; }
+  t.z = Math.round(t.z);
+  if (editTool) Object.assign(tool(editTool), t); else FS.tools.push({ id: newId('t'), ...t });
+  f.hidden = true; editTool = null; save(); renderFS();
+}
+function openMat(id) {
+  editMat = id; const f = $('#mform'), m = id ? mat(id) : null;
+  f.name.value = m ? m.name : ''; f.notes.value = m ? m.notes || '' : '';
+  $('#mftitle').textContent = m ? 'Edit material' : 'New material'; $('#mdel').hidden = !m; $('#mfmsg').textContent = '';
+  f.hidden = false; f.name.focus();
+}
+function saveMat() {
+  const f = $('#mform'), m = { name: f.name.value.trim(), notes: f.notes.value.trim() };
+  if (!m.name) { $('#mfmsg').textContent = 'Give the material a name.'; return; }
+  if (editMat) Object.assign(mat(editMat), m); else FS.mats.push({ id: newId('m'), ...m });
+  f.hidden = true; editMat = null; save(); renderFS();
+}
+
+// ----- backup -----
+function csv() {
+  const q = v => { const s = v == null ? '' : String(v); return /[",;\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+  const head = ['date', 'tool', 'material', 'operation', 'rpm', 'feed_mm_min', 'fz_mm', 'ap_mm', 'ae_mm', 'stickout_mm', 'coolant', 'result', 'source', 'notes'];
+  return [head.join(',')].concat(sortedRecs().map(r => [r.date, tname(r.tool), mname(r.mat), r.op, r.rpm, r.feed, fn(fzOf(r), 5), r.ap, r.ae, r.stick, r.cool, RES[r.res] || r.res, r.src, r.notes].map(q).join(','))).join('\r\n');
+}
+function importFile(file) {
+  file.text().then(txt => {
+    let d; try { d = JSON.parse(txt); } catch (e) { $('#bmsg').innerHTML = '<p class="err">That file is not a backup from this page.</p>'; return; }
+    const fs = d && d.fs;
+    if (!fs || !Array.isArray(fs.tools) || !Array.isArray(fs.mats) || !Array.isArray(fs.recs)) { $('#bmsg').innerHTML = '<p class="err">That file is not a backup from this page.</p>'; return; }
+    Object.assign(FS, { seq: Math.max(fs.seq || 0, FS.seq), tools: fs.tools, mats: fs.mats, recs: fs.recs });
+    if (Array.isArray(d.setups)) { S.setups = d.setups; if (!cur()) S.activeSetup = (S.setups[0] || {}).id; }
+    save(); renderFS(); renderSetup();
+    $('#bmsg').innerHTML = `<p class="note">Restored ${fs.tools.length} tools, ${fs.mats.length} materials and ${fs.recs.length} records ${Array.isArray(d.setups) ? ` and ${d.setups.length} setups` : ''} from ${esc(file.name)}.</p>`;
+  });
+}
+
+function renderFS() { setCalcInputs(); doFeeds(); renderNotebook(); renderTools(); }
+
+document.addEventListener('input', ev => {
+  const t = ev.target;
+  if (CALCMAP[t.id]) { S.calc[CALCMAP[t.id]] = t.value; markBad(t); doFeeds(); save(); }
+  else if (t.form && t.form.id === 'nform') nfzLive();
+});
+document.addEventListener('change', ev => {
+  const t = ev.target;
+  if (t.id === 'ctool' || t.id === 'cmat') {
+    S.calc[t.id === 'ctool' ? 'tool' : 'mat'] = t.value;
+    if (t.id === 'ctool') { const tl = tool(t.value); if (tl && tl.stick != null) S.calc.stick = String(tl.stick); }
+    const b = bestRec(S.calc.tool, S.calc.mat);
+    if (b) loadRec(b); else { setCalcInputs(); doFeeds(); save(); }
+  }
+  else if (t.id === 'cop') { S.calc.op = t.value; save(); }
+  else if (['ftool', 'fmat', 'fres'].includes(t.id)) { S.nb[t.id.slice(1)] = t.value; renderNotebook(); save(); }
+  else if (t.id === 'bimp' && t.files[0]) { importFile(t.files[0]); t.value = ''; }
+  else if (t.form && t.form.id === 'nform') nfzLive();
+});
+document.addEventListener('submit', ev => {
+  const f = ev.target; ev.preventDefault();
+  if (f.id === 'nform') saveRec(); else if (f.id === 'tform') saveTool(); else if (f.id === 'mform') saveMat();
+});
+document.addEventListener('click', ev => {
+  const b = ev.target.closest('button'); if (!b) return;
+  const d = b.dataset;
+  if (d.load) loadRec(FS.recs.find(r => r.id === d.load));
+  else if (d.editRec) openRec(d.editRec);
+  else if (d.editTool) openTool(d.editTool);
+  else if (d.editMat) openMat(d.editMat);
+  else if (d.usefeed) { S.calc.feed = d.usefeed; setCalcInputs(); doFeeds(); save(); }
+  else if (b.id === 'csave') {
+    const c = S.calc;
+    if (!n_(c.rpm) || !n_(c.feed) || !tool(c.tool) || !mat(c.mat)) return;
+    const r = { id: newId('r'), date: today(), tool: c.tool, mat: c.mat, op: c.op, rpm: n_(c.rpm), feed: n_(c.feed), ap: n_(c.ap), ae: n_(c.ae), stick: n_(c.stick), cool: 'none', res: 'untested', src: 'Calculator', notes: '' };
+    FS.recs.push(r); save(); renderFS(); location.hash = 'notebook'; openRec(r.id);
+  }
+  else if (b.id === 'nnew') openRec(null);
+  else if (b.id === 'ncancel') { $('#nform').hidden = true; editRec = null; }
+  else if (b.id === 'ndel') { if (editRec && confirm2(b)) { FS.recs.splice(FS.recs.findIndex(r => r.id === editRec), 1); $('#nform').hidden = true; editRec = null; save(); renderFS(); } }
+  else if (b.id === 'tnew') openTool(null);
+  else if (b.id === 'tcancel') { $('#tform').hidden = true; editTool = null; }
+  else if (b.id === 'tdel') {
+    const used = FS.recs.filter(r => r.tool === editTool).length;
+    if (editTool && confirm2(b, used ? `${used} record(s) use it. Click again to delete` : null)) { FS.tools.splice(FS.tools.findIndex(t => t.id === editTool), 1); $('#tform').hidden = true; editTool = null; save(); renderFS(); }
+  }
+  else if (b.id === 'mnew') openMat(null);
+  else if (b.id === 'mcancel') { $('#mform').hidden = true; editMat = null; }
+  else if (b.id === 'mdel') {
+    const used = FS.recs.filter(r => r.mat === editMat).length;
+    if (editMat && confirm2(b, used ? `${used} record(s) use it. Click again to delete` : null)) { FS.mats.splice(FS.mats.findIndex(m => m.id === editMat), 1); $('#mform').hidden = true; editMat = null; save(); renderFS(); }
+  }
+  else if (b.id === 'bexp') saveFile(`cnc6040-notebook-${today()}.json`, JSON.stringify({ app: 'cnc6040-setup-helper', version: 2, saved: new Date().toISOString(), fs: FS, setups: S.setups }, null, 1), $('#bmsg'));
+  else if (b.id === 'bcsv') saveFile(`cnc6040-records-${today()}.csv`, csv(), $('#bmsg'));
+});
+renderFS();
+
+// ---------- current setup ----------
+if (!Array.isArray(S.setups)) S.setups = [];
+if (!S.fits) S.fits = {};
+const SHAPES = { block: 'Block', cylinder: 'Cylinder / disc', irregular: 'Irregular (rock)' };
+const STATUS = { active: 'In progress', paused: 'Paused', done: 'Finished' };
+const FIXES = ['1', '2', '3', '4', '5', '6'];
+const nowStr = () => { const d = new Date(); return today() + ' ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); };
+const cur = () => S.setups.find(s => s.id === S.activeSetup);
+const getP = (o, p) => p.split('.').reduce((a, k) => a == null ? a : a[k], o);
+const setP = (o, p, v) => { const ks = p.split('.'), last = ks.pop(); ks.reduce((a, k) => a[k] ??= {}, o)[last] = v; };
+const str = v => v == null ? '' : String(v);
+function blankSetup() {
+  return { id: newId('s'), name: 'New setup', created: nowStr(), updated: nowStr(), status: 'active', mat: S.calc.mat || '',
+    stock: { shape: 'block', x: '', y: '', z: '', d: '', hold: '' },
+    wcs: { fix: S.fix || '1', x: '', y: '', z: '', angle: '', ztool: '', setter: '', how: '' }, ops: [], log: [], notes: '' };
+}
+const touched = () => { const s = cur(); if (s) s.updated = nowStr(); save(); };
+const fixLabel = f => 'G5' + (3 + +f);
+
+function renderSetup() {
+  const s = cur(), has = !!s;
+  $('#sempty').hidden = has; $('#sbody').hidden = !has;
+  ['sdup', 'sexp', 'sdel'].forEach(id => $('#' + id).disabled = !has);
+  $('#ssel').innerHTML = S.setups.length ? S.setups.slice().sort((a, b) => (b.updated || '').localeCompare(a.updated || ''))
+    .map(x => opt(x.id, `${x.name} · ${STATUS[x.status] || ''}`, S.activeSetup)).join('') : '<option>No setups yet</option>';
+  renderHistory();
+  if (!s) return;
+  $('[data-s="status"]').innerHTML = Object.entries(STATUS).map(([k, v]) => opt(k, v, s.status)).join('');
+  $('[data-s="mat"]').innerHTML = opt('', '—', s.mat) + FS.mats.map(m => opt(m.id, m.name, s.mat)).join('');
+  $('[data-s="stock.shape"]').innerHTML = Object.entries(SHAPES).map(([k, v]) => opt(k, v, s.stock.shape)).join('');
+  $('[data-s="wcs.fix"]').innerHTML = FIXES.map(f => opt(f, fixLabel(f), s.wcs.fix)).join('');
+  $('[data-s="wcs.ztool"]').innerHTML = opt('', '—', s.wcs.ztool) + FS.tools.slice().sort((a, b) => a.name.localeCompare(b.name)).map(t => opt(t.id, toolLabel(t), s.wcs.ztool)).join('');
+  $$('[data-s]').forEach(el => { if (el.tagName !== 'SELECT') el.value = str(getP(s, el.dataset.s)); if (el.classList.contains('num')) markBad(el); });
+  renderFits(); renderRecovery(); renderOps(); renderLog();
+}
+function renderFits() {
+  const names = { circle: 'circle center', rect: 'rectangle zero', outline: 'rock center' };
+  const btns = Object.entries(S.fits).filter(([, f]) => f && isFinite(f.x)).map(([k, f]) =>
+    f.coord === 'machine' ? `<button class="sm" data-usefit="${k}">Use ${names[k]}: X${f3(f.x)} Y${f3(f.y)}${f.angle != null ? ' ' + f4(f.angle) + '°' : ''}</button>`
+      : `<span class="note">The ${names[k]} was measured in work coordinates, so it can't be stored as a machine position.</span>`);
+  $('#sfits').innerHTML = btns.join('');
+}
+function renderRecovery() {
+  const s = cur(), w = s.wcs, x = n_(w.x), y = n_(w.y), z = n_(w.z), a = n_(w.angle), out = [];
+  if (x == null || y == null) { $('#srec').innerHTML = '<p class="note">Fill in the work zero X and Y to get the recovery commands.</p>'; return; }
+  out.push({ c: 'REF ALL HOME', d: 'Click this button first, so the machine coordinates are true again.', btn: false });
+  out.push({ c: `G10 L2 P${w.fix} X${g3(x)} Y${g3(y)}${z != null ? ' Z' + g3(z) : ''}`, d: `Type in MDI. Restores ${fixLabel(w.fix)}${z == null ? ' X and Y (no Z recorded)' : ''}.` });
+  out.push({ c: 'G53 G0 Z0', d: 'Raises the spindle to the top before moving.' });
+  out.push({ c: `G53 G0 X${g3(x)} Y${g3(y)}`, d: 'Moves over the zero. Check it against the part by eye before cutting.' });
+  let h = out.map(o => `<div class="cmd"><div><code>${hl(o.c)}</code>${o.btn === false ? '' : `<button data-copy="${esc(o.c)}">Copy</button>`}</div><p>${o.d}</p></div>`).join('');
+  if (a) h += `<div class="warn">This setup used a rotation of ${f4(a)}°. Run the rotated program file, or put G68 X0 Y0 R${f4(a)} back at the start of the program.</div>`;
+  if (z != null) {
+    const zt = tool(w.ztool);
+    h += `<p class="note">Z is right only for ${zt ? '<b>' + esc(zt.name) + '</b>' : 'the tool that was in the collet when it was recorded'}, and only if it hasn't been moved in the collet.${n_(w.setter) != null ? '' : ' Record that tool on a fixed tool setter as well, and a new tool can be zeroed without touching the part.'}</p>`;
+    if (n_(w.setter) != null) h += `<div class="form2"><label class="f">New tool on the setter, machine Z<input id="snewset" inputmode="decimal" value="${esc(S.newSetter || '')}"></label></div><div id="snewz"></div>`;
+  }
+  $('#srec').innerHTML = h; newZ();
+}
+function newZ() {
+  const box = $('#snewz'); if (!box) return;
+  const w = cur().wcs, ns = n_(S.newSetter), z = n_(w.z), st = n_(w.setter);
+  if (ns == null) { box.innerHTML = ''; return; }
+  const nz = z + (ns - st);
+  box.innerHTML = `<div class="cmd"><div><code>${hl(`G10 L2 P${w.fix} Z${g3(nz)}`)}</code><button data-copy="${esc(`G10 L2 P${w.fix} Z${g3(nz)}`)}">Copy</button></div><p>Z zero for the new tool: ${g3(z)} + (${g3(ns)} − ${g3(st)}). This assumes Mach3's tool-table lengths are 0, as they are now.</p></div>`;
+}
+const OPF = ['rpm', 'feed', 'ap', 'ae', 'stick'];
+function renderOps() {
+  const s = cur();
+  if (!s.ops.length) { $('#sops').innerHTML = '<p class="note">No operations yet. Add one per Fusion operation or program file.</p>'; return; }
+  $('#sops').innerHTML = s.ops.map((o, i) => `<div class="opcard">
+    <div class="ophead"><b>${i + 1}</b><input data-o="${i}" data-f="name" value="${esc(o.name)}" placeholder="e.g. 2D pocket roughing" aria-label="Operation ${i + 1} name">
+      <button class="sm" data-oup="${i}" aria-label="Move up"${i ? '' : ' disabled'}>↑</button><button class="sm" data-odn="${i}" aria-label="Move down"${i < s.ops.length - 1 ? '' : ' disabled'}>↓</button><button class="sm" data-odel="${i}">Delete</button></div>
+    <div class="form2">
+      <label class="f wide">Tool<select data-o="${i}" data-f="tool">${opt('', '—', o.tool)}${toolOpts(o.tool)}</select></label>
+      <label class="f">Operation<select data-o="${i}" data-f="op">${opt('', '—', o.op)}${OPS.map(x => opt(x, x, o.op)).join('')}</select></label>
+      <label class="f">Program file<input data-o="${i}" data-f="prog" value="${esc(o.prog || '')}"></label>
+      ${[['rpm', 'Spindle, rpm'], ['feed', 'Feed, mm/min'], ['ap', 'Depth (ap), mm'], ['ae', 'Stepover (ae), mm'], ['stick', 'Stickout, mm']].map(([k, l]) => `<label class="f">${l}<input class="num" inputmode="decimal" data-o="${i}" data-f="${k}" value="${esc(str(o[k]))}"></label>`).join('')}
+      <label class="f">Coolant / air<select data-o="${i}" data-f="cool">${Object.entries(COOL).map(([k, v]) => opt(k, v, o.cool)).join('')}</select></label>
+      <label class="f">Result<select data-o="${i}" data-f="res">${Object.entries(RES).map(([k, v]) => opt(k, v, o.res)).join('')}</select></label>
+      <label class="f wide">Notes<textarea data-o="${i}" data-f="notes" rows="2">${esc(o.notes || '')}</textarea></label>
+    </div>
+    <div class="acts" style="margin:4px 0 0;align-items:center"><span class="note" id="opfz${i}"></span><button class="sm" data-onb="${i}">Copy to notebook</button></div>
+  </div>`).join('');
+  s.ops.forEach((_, i) => opFz(i));
+}
+function opFz(i) {
+  const o = cur().ops[i], t = tool(o.tool), n = n_(o.rpm), F = n_(o.feed), el = $('#opfz' + i);
+  if (el) el.textContent = t && n && F ? `fz ${fn(F / (n * (t.z || 1)), 4)} mm · Vc ${fn(Math.PI * t.d * n / 1000, 0)} m/min${n_(o.stick) && n_(o.stick) / t.d > 4 ? ' · stickout ' + (n_(o.stick) / t.d).toFixed(1) + ' × Ø' : ''}` : '';
+}
+function renderLog() {
+  const s = cur();
+  $('#slog').innerHTML = s.log.length ? s.log.slice().reverse().map(e => `<div class="logitem"><div class="loghead"><time>${esc(e.t)}</time><button class="sm" data-logdel="${esc(e.id)}">Delete</button></div><p>${esc(e.text).replace(/\n/g, '<br>')}</p></div>`).join('') : '<p class="note">No entries yet.</p>';
+}
+function renderHistory() {
+  const q = ($('#sq').value || '').toLowerCase();
+  const list = S.setups.slice().sort((a, b) => (b.updated || '').localeCompare(a.updated || '')).filter(s => !q || JSON.stringify([s.name, s.notes, s.log, s.ops.map(o => [o.name, o.notes, o.prog]), s.stock.hold, mname(s.mat)]).toLowerCase().includes(q));
+  $('#shist').innerHTML = list.length ? `<thead><tr><th>Name</th><th>Material</th><th>Status</th><th>Started</th><th>Last change</th><th class="n">Ops</th><th class="n">Log</th><th></th></tr></thead><tbody>` +
+    list.map(s => `<tr${s.id === S.activeSetup ? ' class="sel"' : ''}><td>${esc(s.name)}</td><td>${esc(s.mat ? mname(s.mat) : '')}</td><td>${STATUS[s.status] || ''}</td><td>${esc(s.created || '')}</td><td>${esc(s.updated || '')}</td><td class="n">${s.ops.length}</td><td class="n">${s.log.length}</td><td><button class="sm" data-sopen="${s.id}">Open</button></td></tr>`).join('') + '</tbody>'
+    : `<tbody><tr><td>${S.setups.length ? 'Nothing matches.' : 'No setups yet.'}</td></tr></tbody>`;
+}
+function addOp(fromCalc) {
+  const s = cur(), c = S.calc;
+  const t = tool(c.tool);
+  s.ops.push(fromCalc ? { id: newId('o'), name: '', tool: c.tool, op: c.op, prog: '', rpm: c.rpm, feed: c.feed, ap: c.ap, ae: c.ae, stick: c.stick, cool: 'none', res: 'untested', notes: '' }
+    : { id: newId('o'), name: '', tool: '', op: '', prog: '', rpm: '', feed: '', ap: '', ae: '', stick: '', cool: 'none', res: 'untested', notes: '' });
+  touched(); renderOps(); renderHistory();
+  const inp = $$('[data-f="name"]').pop(); if (inp) inp.focus();
+}
+
+// ----- readable export / import -----
+function exportSetup(s) {
+  const toolOut = id => { const t = tool(id); return t ? { name: t.name, diameter_mm: t.d, flutes: t.z, type: t.type, tool_material: t.tm, flute_length_mm: t.lcf, fusion_number: t.t || null } : null; };
+  return {
+    type: 'cnc6040-setup', version: 1, exported: nowStr(),
+    name: s.name, status: s.status, created: s.created, updated: s.updated,
+    material: s.mat ? mname(s.mat) : null,
+    stock: { shape: s.stock.shape, x_mm: n_(s.stock.x), y_mm: n_(s.stock.y), z_mm: n_(s.stock.z), diameter_mm: n_(s.stock.d), workholding: s.stock.hold || '' },
+    work_zero: { offset: fixLabel(s.wcs.fix), machine_x: n_(s.wcs.x), machine_y: n_(s.wcs.y), machine_z: n_(s.wcs.z), rotation_deg: n_(s.wcs.angle),
+      z_measured_with_tool: s.wcs.ztool ? tname(s.wcs.ztool) : null, tool_setter_machine_z: n_(s.wcs.setter), how_found: s.wcs.how || '' },
+    operations: s.ops.map((o, i) => {
+      const t = tool(o.tool), n = n_(o.rpm), F = n_(o.feed);
+      return { order: i + 1, name: o.name, operation: o.op || null, program: o.prog || null, tool: toolOut(o.tool), rpm: n, feed_mm_min: F,
+        fz_mm: t && n && F ? +(F / (n * (t.z || 1))).toFixed(5) : null, doc_mm: n_(o.ap), stepover_mm: n_(o.ae), stickout_mm: n_(o.stick),
+        coolant: o.cool, result: o.res, notes: o.notes || '' };
+    }),
+    log: s.log.map(e => ({ time: e.t, text: e.text })), notes: s.notes || ''
+  };
+}
+function findOrMakeTool(tj) {
+  if (!tj || !tj.name) return '';
+  let t = FS.tools.find(x => x.name === tj.name && (tj.diameter_mm == null || Math.abs(x.d - tj.diameter_mm) < 1e-6));
+  if (!t) { t = { id: newId('t'), name: tj.name, t: tj.fusion_number || '', type: tj.type || 'Other', tm: tj.tool_material || 'Other', d: tj.diameter_mm, z: tj.flutes || 1, lcf: tj.flute_length_mm ?? null, stick: null, shaft: null, lib: 'Imported', notes: '' }; FS.tools.push(t); }
+  return t.id;
+}
+function findOrMakeMat(name) {
+  if (!name) return '';
+  let m = FS.mats.find(x => x.name.toLowerCase() === String(name).toLowerCase());
+  if (!m) { m = { id: newId('m'), name: String(name), notes: 'Imported' }; FS.mats.push(m); }
+  return m.id;
+}
+function importSetup(d) {
+  const s = blankSetup(), st = d.stock || {}, w = d.work_zero || {};
+  Object.assign(s, { name: d.name || 'Imported setup', status: STATUS[d.status] ? d.status : 'done', created: d.created || nowStr(), updated: d.updated || nowStr(), mat: findOrMakeMat(d.material), notes: d.notes || '' });
+  s.stock = { shape: SHAPES[st.shape] ? st.shape : 'block', x: str(st.x_mm), y: str(st.y_mm), z: str(st.z_mm), d: str(st.diameter_mm), hold: st.workholding || '' };
+  const fx = /^G5([4-9])$/.exec(w.offset || '');
+  s.wcs = { fix: fx ? String(+fx[1] - 3) : '1', x: str(w.machine_x), y: str(w.machine_y), z: str(w.machine_z), angle: str(w.rotation_deg), ztool: w.z_measured_with_tool ? (FS.tools.find(t => t.name === w.z_measured_with_tool) || {}).id || '' : '', setter: str(w.tool_setter_machine_z), how: w.how_found || '' };
+  s.ops = (d.operations || []).map(o => ({ id: newId('o'), name: o.name || '', op: o.operation || '', prog: o.program || '', tool: findOrMakeTool(o.tool), rpm: str(o.rpm), feed: str(o.feed_mm_min), ap: str(o.doc_mm), ae: str(o.stepover_mm), stick: str(o.stickout_mm), cool: COOL[o.coolant] ? o.coolant : 'none', res: RES[o.result] ? o.result : 'untested', notes: o.notes || '' }));
+  s.log = (d.log || []).map(e => ({ id: newId('l'), t: e.time || '', text: e.text || '' }));
+  S.setups.push(s); return s;
+}
+const slug = s => (s || 'setup').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^\w-]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 40) || 'setup';
+
+// ----- events -----
+document.addEventListener('input', ev => {
+  const t = ev.target, s = cur();
+  if (t.dataset.s && s && t.tagName !== 'SELECT') { setP(s, t.dataset.s, t.value); if (t.classList.contains('num')) markBad(t); touched(); if (t.dataset.s.startsWith('wcs')) renderRecovery(); if (t.dataset.s === 'name') { renderHistory(); $('#ssel').selectedOptions[0].textContent = `${s.name} · ${STATUS[s.status]}`; } }
+  else if (t.dataset.o != null && t.tagName !== 'SELECT' && s) { const i = +t.dataset.o; s.ops[i][t.dataset.f] = t.value; if (t.classList.contains('num')) markBad(t); touched(); opFz(i); }
+  else if (t.id === 'snewset') { S.newSetter = t.value; save(); newZ(); }
+  else if (t.id === 'sq') renderHistory();
+});
+document.addEventListener('change', ev => {
+  const t = ev.target, s = cur();
+  if (t.id === 'ssel') { S.activeSetup = t.value; save(); renderSetup(); }
+  else if (t.dataset.s && s && t.tagName === 'SELECT') { setP(s, t.dataset.s, t.value); touched(); renderSetup(); }
+  else if (t.dataset.o != null && t.tagName === 'SELECT' && s) {
+    const i = +t.dataset.o, o = s.ops[i]; o[t.dataset.f] = t.value;
+    if (t.dataset.f === 'tool' && !str(o.stick).trim()) { const tl = tool(t.value); if (tl && tl.stick != null) o.stick = String(tl.stick); renderOps(); }
+    touched(); opFz(i);
+  }
+  else if (t.id === 'simp' && t.files[0]) {
+    const f = t.files[0]; t.value = '';
+    f.text().then(txt => {
+      let d; try { d = JSON.parse(txt); } catch (e) { $('#smsg').innerHTML = '<p class="err">That file is not valid JSON.</p>'; return; }
+      const list = d && d.type === 'cnc6040-setups' && Array.isArray(d.setups) ? d.setups : d && d.type === 'cnc6040-setup' ? [d] : null;
+      if (!list) { $('#smsg').innerHTML = '<p class="err">That file is not a setup exported from this page.</p>'; return; }
+      const made = list.map(importSetup); S.activeSetup = made[made.length - 1].id; save(); renderSetup(); renderFS();
+      $('#smsg').innerHTML = `<p class="note">Imported ${made.length} setup${made.length > 1 ? 's' : ''} from ${esc(f.name)}. Tools and materials not already in your list were added.</p>`;
+    });
+  }
+});
+document.addEventListener('click', ev => {
+  const b = ev.target.closest('button'); if (!b) return;
+  const d = b.dataset, s = cur();
+  if (b.id === 'snew' || b.id === 'snew2') { const n = blankSetup(); S.setups.push(n); S.activeSetup = n.id; save(); renderSetup(); $('[data-s="name"]').select(); }
+  else if (b.id === 'sdup' && s) { const n = JSON.parse(JSON.stringify(s)); Object.assign(n, { id: newId('s'), name: s.name + ' (copy)', created: nowStr(), updated: nowStr(), status: 'active', log: [] }); n.ops.forEach(o => { o.id = newId('o'); o.res = 'untested'; }); S.setups.push(n); S.activeSetup = n.id; save(); renderSetup(); }
+  else if (b.id === 'sdel' && s) { if (confirm2(b, 'Click again to delete this setup')) { S.setups.splice(S.setups.indexOf(s), 1); S.activeSetup = (S.setups[0] || {}).id; save(); renderSetup(); } }
+  else if (b.id === 'sexp' && s) saveFile(`setup_${slug(s.name)}_${today()}.json`, JSON.stringify(exportSetup(s), null, 2), $('#smsg'));
+  else if (b.id === 'sexpall') { if (S.setups.length) saveFile(`cnc6040-setups_${today()}.json`, JSON.stringify({ type: 'cnc6040-setups', version: 1, exported: nowStr(), setups: S.setups.map(exportSetup) }, null, 2), $('#smsg')); }
+  else if (d.sopen) { S.activeSetup = d.sopen; save(); renderSetup(); $('#v-setup').scrollIntoView({ behavior: 'smooth' }); }
+  else if (d.usefit && s) {
+    const f = S.fits[d.usefit];
+    Object.assign(s.wcs, { x: g3(f.x), y: g3(f.y), how: f.desc + ' (' + nowStr() + ')' });
+    if (f.angle != null) s.wcs.angle = f4(f.angle);
+    touched(); renderSetup();
+  }
+  else if (b.id === 'sopadd' && s) addOp(false);
+  else if ((b.id === 'sopcalc' || b.id === 'cadd') && s) { addOp(true); if (b.id === 'cadd') { location.hash = 'setup'; } }
+  else if (b.id === 'cadd' && !s) { location.hash = 'setup'; }
+  else if (d.oup && s) { const i = +d.oup; [s.ops[i - 1], s.ops[i]] = [s.ops[i], s.ops[i - 1]]; touched(); renderOps(); }
+  else if (d.odn && s) { const i = +d.odn; [s.ops[i + 1], s.ops[i]] = [s.ops[i], s.ops[i + 1]]; touched(); renderOps(); }
+  else if (d.odel && s) { if (confirm2(b, 'Again to delete')) { s.ops.splice(+d.odel, 1); touched(); renderOps(); renderHistory(); } }
+  else if (d.onb && s) {
+    const o = s.ops[+d.onb];
+    if (!tool(o.tool) || !n_(o.rpm) || !n_(o.feed)) { b.textContent = 'Needs tool, rpm and feed'; return; }
+    FS.recs.push({ id: newId('r'), date: today(), tool: o.tool, mat: s.mat, op: o.op, rpm: n_(o.rpm), feed: n_(o.feed), ap: n_(o.ap), ae: n_(o.ae), stick: n_(o.stick), cool: o.cool, res: o.res, src: 'Setup: ' + s.name, notes: [o.name, o.notes].filter(Boolean).join(' – ') });
+    save(); renderFS(); b.textContent = 'Added to notebook';
+  }
+  else if (b.id === 'slogadd' && s) { const txt = $('#slogtxt').value.trim(); if (!txt) return; s.log.push({ id: newId('l'), t: nowStr(), text: txt }); $('#slogtxt').value = ''; touched(); renderLog(); renderHistory(); }
+  else if (d.logdel && s) { if (confirm2(b, 'Again to delete')) { s.log.splice(s.log.findIndex(e => e.id === d.logdel), 1); touched(); renderLog(); renderHistory(); } }
+});
+renderSetup();
+
+// ---------- tabs ----------
+const VIEWS = { setup: 'v-setup', circle: 'v-circle', rectangle: 'v-rectangle', outline: 'v-outline', rotate: 'v-rotate', feeds: 'v-feeds', notebook: 'v-notebook', tools: 'v-tools' };
+function route() {
+  const h = location.hash.slice(1), v = VIEWS[h] ? h : 'setup';
+  $$('.view').forEach(e => e.classList.toggle('on', e.id === VIEWS[v]));
+  $('.settings').hidden = ['setup', 'feeds', 'notebook', 'tools'].includes(v);
+  if (v === 'setup') renderSetup();
+  $$('#tabs a').forEach(a => a.toggleAttribute('aria-current', a.getAttribute('href') === '#' + v));
+  $$('svg').forEach(s => s._it && plot(s, s._it));
+  lastNote();
+  const av = $('#appver'); if (av && window.__appver) av.textContent = window.__appver;
+}
+addEventListener('hashchange', route);
+initInputs(); route(); refresh();
+}
+</script>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;const h=c.closest('table').tHead;c.dataset.l=h?(h.rows[0].cells[i]?.textContent||''):''}}).observe(document,{childList:true,subtree:true})</script>
+<script>
+if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+  const had = !!navigator.serviceWorker.controller; let reloaded = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (had && !reloaded) { reloaded = true; location.reload(); } });
+  addEventListener('load', () => navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(r => r.update()).catch(() => {}));
+  if (window.caches) caches.keys().then(k => { const v = k.find(x => x.startsWith('cnc6040-helper-')); const el = document.getElementById('appver'); if (v) { window.__appver = 'Installed app version: ' + v.replace('cnc6040-helper-', '') + '.'; if (el) el.textContent = window.__appver; } });
+}
+</script>
+</body>
+</html>
