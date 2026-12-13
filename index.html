@@ -257,18 +257,19 @@ h2{color:var(--grn)}
   <section class="view" id="v-feeds">
     <div class="grid">
       <div class="calc">
-        <p class="lead" style="margin:0">Pick a tool and material. If you have a good record for that pair, its numbers load; otherwise try numbers and see the chip load as you type.</p>
+        <p class="lead" style="margin:0">Pick a tool and material. If you have a good record for that pair, its numbers load; otherwise try numbers and see the chip load as you type. Feed and feed per tooth are linked, as in Fusion: type either one. Changing the rpm or the tool keeps the feed per tooth.</p>
         <label class="f">Tool<select id="ctool"></select></label>
         <p class="note" id="ctoolinfo" style="margin:0"></p>
         <label class="f">Material<select id="cmat"></select></label>
         <label class="f">Operation<select id="cop"></select></label>
         <div class="form2">
           <label class="f">Spindle, rpm<input id="crpm" inputmode="decimal"></label>
+          <label class="f">Feed per tooth (fz), mm<input id="cfpt" inputmode="decimal"></label>
           <label class="f">Feed, mm/min<input id="cfeed" inputmode="decimal"></label>
           <label class="f">Depth of cut (ap), mm<input id="cap" inputmode="decimal"></label>
           <label class="f">Stepover (ae), mm<input id="cae" inputmode="decimal"></label>
           <label class="f">Stickout, mm<input id="cstick" inputmode="decimal"></label>
-          <label class="f">Target chip, mm/tooth<input id="cfz" inputmode="decimal" placeholder="optional"></label>
+          <label class="f">Target chip after thinning, mm<input id="cfz" inputmode="decimal" placeholder="optional"></label>
         </div>
         <div class="acts"><button class="pri" id="csave">Save to notebook</button><button id="cadd">Add to current setup</button></div>
       </div>
@@ -293,6 +294,7 @@ h2{color:var(--grn)}
         <label class="f">Material<select name="mat"></select></label>
         <label class="f">Operation<select name="op"></select></label>
         <label class="f">Spindle, rpm<input name="rpm" inputmode="decimal"></label>
+        <label class="f">Feed per tooth (fz), mm<input name="fz" inputmode="decimal"></label>
         <label class="f">Feed, mm/min<input name="feed" inputmode="decimal"></label>
         <label class="f">Depth of cut (ap), mm<input name="ap" inputmode="decimal"></label>
         <label class="f">Stepover (ae), mm<input name="ae" inputmode="decimal"></label>
@@ -978,8 +980,20 @@ function confirm2(b, label) {
 
 // ----- calculator -----
 const CALCMAP = { crpm: 'rpm', cfeed: 'feed', cap: 'ap', cae: 'ae', cstick: 'stick', cfz: 'fzT' };
+// Feed and feed per tooth are linked as in Fusion: typing either one sets the other;
+// changing the rpm or the tool keeps the feed per tooth and recalculates the feed.
+const feedFromFz = (fz, n, z) => fz > 0 && n > 0 && z > 0 ? fn(fz * n * z, 1) : null;
+const fzFromFeed = (F, n, z) => F > 0 && n > 0 && z > 0 ? F / (n * z) : null;
+const flutes = id => { const t = tool(id); return t ? t.z || 1 : null; };
+function calcFzInit() { const c = S.calc; if (!(n_(c.fz) > 0)) { const v = fzFromFeed(n_(c.feed), n_(c.rpm), flutes(c.tool)); c.fz = v == null ? '' : String(v); } }
+function calcLink(id) {
+  const c = S.calc, z = flutes(c.tool), n = n_(c.rpm);
+  if (id === 'cfpt' || id === 'crpm' || id === 'tool') { const F = feedFromFz(n_(c.fz), n, z); if (F != null) { c.feed = F; $('#cfeed').value = F; markBad($('#cfeed')); } }
+  else if (id === 'cfeed') { const v = fzFromFeed(n_(c.feed), n, z); if (v != null) { c.fz = String(v); $('#cfpt').value = fn(v, 4); markBad($('#cfpt')); } }
+}
 function setCalcInputs() {
   for (const [id, k] of Object.entries(CALCMAP)) $('#' + id).value = S.calc[k] ?? '';
+  calcFzInit(); $('#cfpt').value = n_(S.calc.fz) > 0 ? fn(n_(S.calc.fz), 4) : '';
   $('#ctool').innerHTML = toolOpts(S.calc.tool); $('#cmat').innerHTML = matOpts(S.calc.mat);
   $('#cop').innerHTML = opt('', '(any)', S.calc.op) + OPS.map(o => opt(o, o, S.calc.op)).join('');
 }
@@ -988,7 +1002,7 @@ function loadRec(r) {
   const s = v => v == null ? '' : String(v);
   Object.assign(S.calc, { rpm: s(r.rpm), feed: s(r.feed), ap: s(r.ap), ae: s(r.ae), op: r.op || S.calc.op });
   if (r.stick != null) S.calc.stick = s(r.stick);
-  setCalcInputs(); doFeeds(); save();
+  S.calc.fz = ''; setCalcInputs(); doFeeds(); save();
 }
 function recTable(list, cur, other) {
   if (!list.length) return '<p class="note">None yet.</p>';
@@ -1057,13 +1071,21 @@ function openRec(id) {
   f.date.value = r ? r.date : today();
   for (const k of ['rpm', 'feed', 'ap', 'ae', 'stick']) f[k].value = r ? s(r[k]) : '';
   if (!r) { const t = tool(f.tool.value); if (t && t.stick != null) f.stick.value = t.stick; }
+  nfFz = r ? fzOf(r) : null; f.fz.value = nfFz != null ? fn(nfFz, 4) : '';
   f.src.value = r ? r.src || '' : 'Notebook'; f.notes.value = r ? r.notes || '' : '';
   $('#nftitle').textContent = r ? 'Edit record' : 'New record'; $('#ndel').hidden = !r;
   f.hidden = false; nfzLive(); f.scrollIntoView({ block: 'start', behavior: 'smooth' }); f.date.focus({ preventScroll: true });
 }
+let nfFz = null;
+function nfzLink(name) {
+  const f = $('#nform'), z = flutes(f.tool.value), n = n_(f.rpm.value);
+  if (name === 'fz') nfFz = n_(f.fz.value) > 0 ? n_(f.fz.value) : null;
+  if (name === 'feed') { nfFz = fzFromFeed(n_(f.feed.value), n, z); if (nfFz != null) { f.fz.value = fn(nfFz, 4); markBad(f.fz); } }
+  else if (name === 'fz' || name === 'rpm' || name === 'tool') { const F = feedFromFz(nfFz, n, z); if (F != null) { f.feed.value = F; markBad(f.feed); } }
+}
 function nfzLive() {
-  const f = $('#nform'), t = tool(f.tool.value), n = n_(f.rpm.value), F = n_(f.feed.value);
-  $('#nfz').textContent = t && n && F ? `fz = ${fn(F / (n * (t.z || 1)), 4)} mm/tooth · Vc = ${fn(Math.PI * t.d * n / 1000, 0)} m/min` : '';
+  const f = $('#nform'), t = tool(f.tool.value), n = n_(f.rpm.value);
+  $('#nfz').textContent = t && n ? `Vc = ${fn(Math.PI * t.d * n / 1000, 0)} m/min` : '';
 }
 function saveRec() {
   const f = $('#nform'), r = { date: f.date.value, tool: f.tool.value, mat: f.mat.value, op: f.op.value, cool: f.cool.value, res: f.res.value, src: f.src.value.trim(), notes: f.notes.value.trim() };
@@ -1133,21 +1155,23 @@ function renderFS() { setCalcInputs(); doFeeds(); renderNotebook(); renderTools(
 
 document.addEventListener('input', ev => {
   const t = ev.target;
-  if (CALCMAP[t.id]) { S.calc[CALCMAP[t.id]] = t.value; markBad(t); doFeeds(); save(); }
-  else if (t.form && t.form.id === 'nform') nfzLive();
+  if (CALCMAP[t.id]) { S.calc[CALCMAP[t.id]] = t.value; markBad(t); calcLink(t.id); doFeeds(); save(); }
+  else if (t.id === 'cfpt') { S.calc.fz = t.value; markBad(t); calcLink('cfpt'); doFeeds(); save(); }
+  else if (t.form && t.form.id === 'nform') { if (['rpm', 'feed', 'fz'].includes(t.name)) { markBad(t); nfzLink(t.name); } nfzLive(); }
 });
 document.addEventListener('change', ev => {
   const t = ev.target;
   if (t.id === 'ctool' || t.id === 'cmat') {
+    calcFzInit();
     S.calc[t.id === 'ctool' ? 'tool' : 'mat'] = t.value;
     if (t.id === 'ctool') { const tl = tool(t.value); if (tl && tl.stick != null) S.calc.stick = String(tl.stick); }
     const b = bestRec(S.calc.tool, S.calc.mat);
-    if (b) loadRec(b); else { setCalcInputs(); doFeeds(); save(); }
+    if (b) loadRec(b); else { setCalcInputs(); if (t.id === 'ctool') calcLink('tool'); doFeeds(); save(); }
   }
   else if (t.id === 'cop') { S.calc.op = t.value; save(); }
   else if (['ftool', 'fmat', 'fres'].includes(t.id)) { S.nb[t.id.slice(1)] = t.value; renderNotebook(); save(); }
   else if (t.id === 'bimp' && t.files[0]) { importFile(t.files[0]); t.value = ''; }
-  else if (t.form && t.form.id === 'nform') nfzLive();
+  else if (t.form && t.form.id === 'nform') { if (t.name === 'tool') nfzLink('tool'); nfzLive(); }
 });
 document.addEventListener('submit', ev => {
   const f = ev.target; ev.preventDefault();
@@ -1160,7 +1184,7 @@ document.addEventListener('click', ev => {
   else if (d.editRec) openRec(d.editRec);
   else if (d.editTool) openTool(d.editTool);
   else if (d.editMat) openMat(d.editMat);
-  else if (d.usefeed) { S.calc.feed = d.usefeed; setCalcInputs(); doFeeds(); save(); }
+  else if (d.usefeed) { S.calc.feed = d.usefeed; S.calc.fz = ''; setCalcInputs(); doFeeds(); save(); }
   else if (b.id === 'csave') {
     const c = S.calc;
     if (!n_(c.rpm) || !n_(c.feed) || !tool(c.tool) || !mat(c.mat)) return;
@@ -1256,6 +1280,7 @@ const OPF = ['rpm', 'feed', 'ap', 'ae', 'stick'];
 function renderOps() {
   const s = cur();
   if (!s.ops.length) { $('#sops').innerHTML = '<p class="note">No operations yet. Add one per Fusion operation or program file.</p>'; return; }
+  s.ops.forEach(o => { if (!(n_(o.fz) > 0)) { const v = fzFromFeed(n_(o.feed), n_(o.rpm), flutes(o.tool)); if (v != null) o.fz = String(v); } });
   $('#sops').innerHTML = s.ops.map((o, i) => `<div class="opcard">
     <div class="ophead"><b>${i + 1}</b><input data-o="${i}" data-f="name" value="${esc(o.name)}" placeholder="e.g. 2D pocket roughing" aria-label="Operation ${i + 1} name">
       <button class="sm" data-oup="${i}" aria-label="Move up"${i ? '' : ' disabled'}>↑</button><button class="sm" data-odn="${i}" aria-label="Move down"${i < s.ops.length - 1 ? '' : ' disabled'}>↓</button><button class="sm" data-odel="${i}">Delete</button></div>
@@ -1263,7 +1288,7 @@ function renderOps() {
       <label class="f wide">Tool<select data-o="${i}" data-f="tool">${opt('', '—', o.tool)}${toolOpts(o.tool)}</select></label>
       <label class="f">Operation<select data-o="${i}" data-f="op">${opt('', '—', o.op)}${OPS.map(x => opt(x, x, o.op)).join('')}</select></label>
       <label class="f">Program file<input data-o="${i}" data-f="prog" value="${esc(o.prog || '')}"></label>
-      ${[['rpm', 'Spindle, rpm'], ['feed', 'Feed, mm/min'], ['ap', 'Depth (ap), mm'], ['ae', 'Stepover (ae), mm'], ['stick', 'Stickout, mm']].map(([k, l]) => `<label class="f">${l}<input class="num" inputmode="decimal" data-o="${i}" data-f="${k}" value="${esc(str(o[k]))}"></label>`).join('')}
+      ${[['rpm', 'Spindle, rpm'], ['fz', 'Feed per tooth, mm'], ['feed', 'Feed, mm/min'], ['ap', 'Depth (ap), mm'], ['ae', 'Stepover (ae), mm'], ['stick', 'Stickout, mm']].map(([k, l]) => `<label class="f">${l}<input class="num" inputmode="decimal" data-o="${i}" data-f="${k}" value="${esc(k === 'fz' ? (n_(o.fz) > 0 ? fn(n_(o.fz), 4) : '') : str(o[k]))}"></label>`).join('')}
       <label class="f">Coolant / air<select data-o="${i}" data-f="cool">${Object.entries(COOL).map(([k, v]) => opt(k, v, o.cool)).join('')}</select></label>
       <label class="f">Result<select data-o="${i}" data-f="res">${Object.entries(RES).map(([k, v]) => opt(k, v, o.res)).join('')}</select></label>
       <label class="f wide">Notes<textarea data-o="${i}" data-f="notes" rows="2">${esc(o.notes || '')}</textarea></label>
@@ -1274,7 +1299,12 @@ function renderOps() {
 }
 function opFz(i) {
   const o = cur().ops[i], t = tool(o.tool), n = n_(o.rpm), F = n_(o.feed), el = $('#opfz' + i);
-  if (el) el.textContent = t && n && F ? `fz ${fn(F / (n * (t.z || 1)), 4)} mm · Vc ${fn(Math.PI * t.d * n / 1000, 0)} m/min${n_(o.stick) && n_(o.stick) / t.d > 4 ? ' · stickout ' + (n_(o.stick) / t.d).toFixed(1) + ' × Ø' : ''}` : '';
+  if (el) el.textContent = t && n ? `Vc ${fn(Math.PI * t.d * n / 1000, 0)} m/min${n_(o.stick) && n_(o.stick) / t.d > 4 ? ' · stickout ' + (n_(o.stick) / t.d).toFixed(1) + ' × Ø' : ''}` : '';
+}
+function opLink(i, f) {
+  const o = cur().ops[i], z = flutes(o.tool), n = n_(o.rpm), inp = k => $(`[data-o="${i}"][data-f="${k}"]`);
+  if (f === 'feed') { const v = fzFromFeed(n_(o.feed), n, z); if (v != null) { o.fz = String(v); const e = inp('fz'); if (e) { e.value = fn(v, 4); markBad(e); } } }
+  else if (f === 'fz' || f === 'rpm' || f === 'tool') { const F = feedFromFz(n_(o.fz), n, z); if (F != null) { o.feed = F; const e = inp('feed'); if (e) { e.value = F; markBad(e); } } }
 }
 function renderLog() {
   const s = cur();
@@ -1290,7 +1320,7 @@ function renderHistory() {
 function addOp(fromCalc) {
   const s = cur(), c = S.calc;
   const t = tool(c.tool);
-  s.ops.push(fromCalc ? { id: newId('o'), name: '', tool: c.tool, op: c.op, prog: '', rpm: c.rpm, feed: c.feed, ap: c.ap, ae: c.ae, stick: c.stick, cool: 'none', res: 'untested', notes: '' }
+  s.ops.push(fromCalc ? { id: newId('o'), name: '', tool: c.tool, op: c.op, prog: '', rpm: c.rpm, fz: c.fz, feed: c.feed, ap: c.ap, ae: c.ae, stick: c.stick, cool: 'none', res: 'untested', notes: '' }
     : { id: newId('o'), name: '', tool: '', op: '', prog: '', rpm: '', feed: '', ap: '', ae: '', stick: '', cool: 'none', res: 'untested', notes: '' });
   touched(); renderOps(); renderHistory();
   const inp = $$('[data-f="name"]').pop(); if (inp) inp.focus();
@@ -1343,7 +1373,7 @@ const slug = s => (s || 'setup').normalize('NFD').replace(/[̀-ͯ]/g, '').replac
 document.addEventListener('input', ev => {
   const t = ev.target, s = cur();
   if (t.dataset.s && s && t.tagName !== 'SELECT') { setP(s, t.dataset.s, t.value); if (t.classList.contains('num')) markBad(t); touched(); if (t.dataset.s.startsWith('wcs')) renderRecovery(); if (t.dataset.s === 'name') { renderHistory(); $('#ssel').selectedOptions[0].textContent = `${s.name} · ${STATUS[s.status]}`; } }
-  else if (t.dataset.o != null && t.tagName !== 'SELECT' && s) { const i = +t.dataset.o; s.ops[i][t.dataset.f] = t.value; if (t.classList.contains('num')) markBad(t); touched(); opFz(i); }
+  else if (t.dataset.o != null && t.tagName !== 'SELECT' && s) { const i = +t.dataset.o; s.ops[i][t.dataset.f] = t.value; if (t.classList.contains('num')) markBad(t); if (['rpm', 'feed', 'fz'].includes(t.dataset.f)) opLink(i, t.dataset.f); touched(); opFz(i); }
   else if (t.id === 'snewset') { S.newSetter = t.value; save(); newZ(); }
   else if (t.id === 'sq') renderHistory();
 });
@@ -1353,7 +1383,7 @@ document.addEventListener('change', ev => {
   else if (t.dataset.s && s && t.tagName === 'SELECT') { setP(s, t.dataset.s, t.value); touched(); renderSetup(); }
   else if (t.dataset.o != null && t.tagName === 'SELECT' && s) {
     const i = +t.dataset.o, o = s.ops[i]; o[t.dataset.f] = t.value;
-    if (t.dataset.f === 'tool' && !str(o.stick).trim()) { const tl = tool(t.value); if (tl && tl.stick != null) o.stick = String(tl.stick); renderOps(); }
+    if (t.dataset.f === 'tool') { opLink(i, 'tool'); if (!str(o.stick).trim()) { const tl = tool(t.value); if (tl && tl.stick != null) o.stick = String(tl.stick); renderOps(); } }
     touched(); opFz(i);
   }
   else if (t.id === 'simp' && t.files[0]) {
