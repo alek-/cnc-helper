@@ -247,7 +247,7 @@ h2{color:var(--grn)}
       <label class="f">Arc I/J mode<select id="rij"><option value="inc">Incremental (Mach3 default)</option><option value="abs">Absolute</option></select></label>
     </div>
     <p class="note" id="rlast"></p>
-    <div class="acts"><label class="f">G-code file<input type="file" id="gfile" accept=".tap,.nc,.gcode,.txt,.ngc,.cnc"></label></div>
+    <div class="acts"><label class="f">G-code file<input type="file" id="gfile" accept=".tap,.nc,.gcode,.txt,.ngc,.cnc"></label><button id="gpick" hidden>Choose G-code file…</button><span class="note" id="gname" style="align-self:center"></span></div>
     <details open><summary>…or paste the program</summary><textarea id="gsrc" spellcheck="false" placeholder="Paste G-code here"></textarea></details>
     <div class="acts"><button class="pri" id="grun">Rotate</button><button id="gdl">Download rotated file</button><button id="gcp">Copy rotated text</button></div>
     <div id="gmsg"></div>
@@ -741,7 +741,7 @@ function commands(x, y, angle) {
     out.push({ c: `G0 X${g3(x)} Y${g3(y)}`, d: 'Moves over this point in the current work coordinates (raise Z first). Then click Zero X and Zero Y.' });
   }
   if (angle != null && Math.abs(angle) >= 0.0005)
-    out.push({ c: `G68 X0 Y0 R${f4(angle)}`, d: 'Optional: put this at the start of the program and G69 at the end, so the program turns to match the part. This assumes your Fusion WCS origin is the same point as this zero. Or use the Rotate G-code tab instead.' });
+    out.push({ c: `G68 A0 B0 R${f4(angle)}`, d: 'Optional: put this at the start of the program and G69 at the end, so the program turns to match the part. This assumes your Fusion WCS origin is the same point as this zero. Or use the Rotate G-code tab instead.' });
   return '<h2>Mach3</h2>' + out.map(o => `<div class="cmd"><div><code>${hl(o.c)}</code><button data-copy="${esc(o.c)}">Copy</button></div><p>${o.d}</p></div>`).join('');
 }
 const big = (x, y, cap) => `<div class="big"><div><small>X</small>${f3(x)}</div><div><small>Y</small>${f3(y)}</div><span class="cap">${cap}, ${S.coord === 'machine' ? 'machine' : 'work'} coordinates, mm</span></div>`;
@@ -841,10 +841,31 @@ function doRotate() {
   rotated = r.text; $('#gout').value = r.text;
   m.innerHTML = (r.errors.length ? `<p class="err">${r.errors.length} line(s) could not be rotated. Don't run this file:</p>` + warn(r.errors.slice(0, 12)) : `<p><b>${r.changed}</b> lines rotated by ${degs(angle)} about X${f4(px)} Y${f4(py)}.</p>`) + warn(r.warnings.slice(0, 12));
 }
-function download() {
+// On a PC with Chrome or Edge, open and save through the system file dialogs, so the rotated
+// file is offered in the same folder as the original. Elsewhere: plain file input and download.
+let srcHandle = null;
+const GTYPES = [{ description: 'G-code', accept: { 'text/plain': ['.tap', '.nc', '.gcode', '.txt', '.ngc', '.cnc'] } }];
+const canPick = () => !inFrame && typeof window.showOpenFilePicker === 'function' && typeof window.showSaveFilePicker === 'function';
+async function pickGcode() {
+  try {
+    const [h] = await window.showOpenFilePicker({ id: 'gcode', types: GTYPES });
+    const f = await h.getFile(); srcHandle = h; fname = f.name; $('#gname').textContent = f.name;
+    $('#gsrc').value = await f.text(); doRotate();
+  } catch (e) { if (e.name !== 'AbortError') $('#gmsg').innerHTML = `<p class="err">Could not open the file: ${esc(e.message)}</p>`; }
+}
+async function download() {
   if (!rotated) { $('#gmsg').innerHTML = '<p class="err">Rotate a program first.</p>'; return; }
   const ang = f4(CNC.num(S.rot.angle)).replace('-', 'm').replace('.', 'p');
-  saveFile(fname.replace(/(\.[^.]+)?$/, `_rot${ang}$1`), rotated.replace(/\n/g, '\r\n'), $('#gmsg'));
+  const name = fname.replace(/(\.[^.]+)?$/, `_rot${ang}$1`), text = rotated.replace(/\n/g, '\r\n');
+  if (srcHandle && canPick()) {
+    try {
+      const h = await window.showSaveFilePicker({ id: 'gcode', suggestedName: name, startIn: srcHandle, types: GTYPES });
+      const w = await h.createWritable(); await w.write(text); await w.close();
+      $('#gmsg').innerHTML = `<p class="note">Saved <b>${esc(h.name)}</b>. The dialog opened in the folder of ${esc(fname)}.</p>`;
+      return;
+    } catch (e) { if (e.name === 'AbortError') return; }
+  }
+  saveFile(name, text, $('#gmsg'));
 }
 async function copyText(t, btn) {
   const o = btn.textContent; let ok = false;
@@ -878,7 +899,7 @@ document.addEventListener('change', ev => {
   else if (t.name === 'cside') S.circle.side = t.value; else if (t.name === 'rside') S.rect.side = t.value;
   else if (t.id === 'rorig') S.rect.origin = t.value; else if (t.id === 'ocen') S.outline.center = t.value;
   else if (t.id === 'oang') S.outline.angle = t.value; else if (t.id === 'rij') { S.rot.ij = t.value; save(); return; }
-  else if (t.id === 'gfile' && t.files[0]) { fname = t.files[0].name; t.files[0].text().then(x => { $('#gsrc').value = x; doRotate(); }); return; }
+  else if (t.id === 'gfile' && t.files[0]) { fname = t.files[0].name; srcHandle = null; $('#gname').textContent = ''; t.files[0].text().then(x => { $('#gsrc').value = x; doRotate(); }); return; }
   else return;
   refresh();
 });
@@ -909,6 +930,7 @@ document.addEventListener('click', ev => {
   else if (d.copy) copyText(d.copy, b);
   else if (b.id === 'grun') doRotate();
   else if (b.id === 'gdl') download();
+  else if (b.id === 'gpick') pickGcode();
   else if (b.id === 'gcp') { if (rotated) copyText(rotated, b); }
   else if (b.id === 'uselast') { S.rot.angle = f4(S.lastAngle); S.rot.px = '0'; S.rot.py = '0'; $('#rang').value = S.rot.angle; $('#rpx').value = '0'; $('#rpy').value = '0'; save(); }
 });
@@ -1261,7 +1283,7 @@ function renderRecovery() {
   out.push({ c: 'G53 G0 Z0', d: 'Raises the spindle to the top before moving.' });
   out.push({ c: `G53 G0 X${g3(x)} Y${g3(y)}`, d: 'Moves over the zero. Check it against the part by eye before cutting.' });
   let h = out.map(o => `<div class="cmd"><div><code>${hl(o.c)}</code>${o.btn === false ? '' : `<button data-copy="${esc(o.c)}">Copy</button>`}</div><p>${o.d}</p></div>`).join('');
-  if (a) h += `<div class="warn">This setup used a rotation of ${f4(a)}°. Run the rotated program file, or put G68 X0 Y0 R${f4(a)} back at the start of the program.</div>`;
+  if (a) h += `<div class="warn">This setup used a rotation of ${f4(a)}°. Run the rotated program file, or put G68 A0 B0 R${f4(a)} back at the start of the program.</div>`;
   if (z != null) {
     const zt = tool(w.ztool);
     h += `<p class="note">Z is right only for ${zt ? '<b>' + esc(zt.name) + '</b>' : 'the tool that was in the collet when it was recorded'}, and only if it hasn't been moved in the collet.${n_(w.setter) != null ? '' : ' Record that tool on a fixed tool setter as well, and a new tool can be zeroed without touching the part.'}</p>`;
@@ -1442,6 +1464,7 @@ function route() {
   const av = $('#appver'); if (av && window.__appver) av.textContent = window.__appver;
 }
 addEventListener('hashchange', route);
+if (canPick()) { $('#gfile').closest('label').hidden = true; $('#gpick').hidden = false; }
 initInputs(); route(); refresh();
 }
 </script>
